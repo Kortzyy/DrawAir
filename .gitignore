@@ -1,0 +1,39 @@
+# Dependencies and build output
+node_modules
+dist
+dist-ssr
+*.local
+
+# Generated from node_modules by scripts/copy-mediapipe-wasm.mjs
+public/mediapipe/
+
+# Vercel CLI
+.vercel
+
+# Python (handwriting model training)
+.venv
+__pycache__/
+ml/**/data/
+ml/**/datasets/
+
+# Environment files: DrawAir needs no keys, so none should ever be committed
+.env
+.env.*
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Test output
+test-results/
+playwright-report/
+coverage/
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.sw?

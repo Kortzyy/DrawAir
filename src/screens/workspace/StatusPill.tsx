@@ -1,0 +1,21 @@
+import { CircleExclamationPoint, Hand, LoaderCircle, ScanEye, VideoOff } from 'lucide-react'
+import type { StatusIcon, WorkspaceStatus } from './status.ts'
+
+const icons: Record<StatusIcon, typeof Hand> = {
+  loading: LoaderCircle,
+  'camera-off': VideoOff,
+  alert: CircleExclamationPoint,
+  hand: Hand,
+  tracking: ScanEye,
+}
+
+/** Announced politely to screen readers whenever it changes. */
+export function StatusPill({ status }: { status: WorkspaceStatus }) {
+  const Icon = icons[status.icon]
+  return (
+    <p className={`status-pill glass status-pill--${status.tone}`} role="status">
+      <Icon size={18} aria-hidden="true" className={status.icon === 'loading' ? 'spin' : undefined} />
+      <span>{status.text}</span>
+    </p>
+  )
+}
