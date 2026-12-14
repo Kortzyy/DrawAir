@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverTransform, mapPoint } from './viewMapping.ts'
+import { coverTransform, mapPoint, unmapPoint } from './viewMapping.ts'
 
 const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 6)
 
@@ -61,5 +61,17 @@ describe('mapPoint', () => {
     const mirrored = mapPoint(coverTransform(video, view, true), 0.25, 0.4)
     close(plain.x + mirrored.x, view.width)
     close(plain.y, mirrored.y)
+  })
+})
+
+describe('unmapPoint', () => {
+  it('reverses mapPoint, mirrored or not', () => {
+    for (const mirrored of [false, true]) {
+      const t = coverTransform({ width: 1280, height: 720 }, { width: 900, height: 900 }, mirrored)
+      const view = mapPoint(t, 0.3, 0.8)
+      const back = unmapPoint(t, view.x, view.y)
+      close(back.x, 0.3)
+      close(back.y, 0.8)
+    }
   })
 })

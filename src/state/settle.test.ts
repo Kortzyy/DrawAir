@@ -19,6 +19,19 @@ describe('Settled', () => {
     expect(count.update(1, 500)).toBe(1)
   })
 
+  it('says when a new value is waiting', () => {
+    const count = new Settled(0, 300)
+    expect(count.changing).toBe(false)
+    count.update(1, 0)
+    expect(count.changing).toBe(true)
+    count.update(0, 100)
+    expect(count.changing).toBe(false)
+    count.update(1, 200)
+    count.update(1, 500)
+    expect(count.value).toBe(1)
+    expect(count.changing).toBe(false)
+  })
+
   it('can be reset', () => {
     const count = new Settled(0, 300)
     count.update(2, 0)

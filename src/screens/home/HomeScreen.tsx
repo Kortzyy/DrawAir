@@ -1,4 +1,4 @@
-import { ArrowRight, Camera, Code, Hand, ScanEye, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, Camera, Code, Hand, Pencil, ShieldCheck, Sparkles } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { routeHref } from '../../app/routes.ts'
 import { LogoMark } from '../../components/LogoMark.tsx'
@@ -9,8 +9,12 @@ const REPOSITORY_URL = 'https://github.com/Kortzyy/DrawAir'
 
 const steps = [
   { icon: Camera, title: 'Allow the camera', text: 'Your browser asks once. The video stays on this device.' },
-  { icon: Hand, title: 'Raise your hands', text: 'One or both, about an arm’s length from the camera.' },
-  { icon: ScanEye, title: 'Watch them tracked', text: '21 points on each hand, with live, measured frame rates.' },
+  { icon: Hand, title: 'Raise your hand', text: 'Your drawing hand, about an arm’s length from the camera.' },
+  {
+    icon: Pencil,
+    title: 'Point and draw',
+    text: 'One finger draws. Two fingers press buttons. Hold a fist to clear.',
+  },
 ]
 
 export function HomeScreen() {
@@ -41,7 +45,7 @@ export function HomeScreen() {
           <div className="hero__copy">
             <p className="eyebrow">
               <Sparkles size={16} aria-hidden="true" />
-              Early preview: hand tracking
+              Early preview: air drawing
             </p>
             <h1 id="hero-title" ref={headingRef} tabIndex={-1}>
               <span className="hero__line">Your Hands.</span>{' '}
@@ -49,13 +53,13 @@ export function HomeScreen() {
               <span className="hero__line">No Touch Required.</span>
             </h1>
             <p className="hero__lead">
-              DrawAir turns your webcam into a drawing tool. It follows 21 points on each of your hands, right in your
-              browser.
+              DrawAir turns your webcam into a drawing tool. Point a finger and draw in the air, while 21 points on
+              each hand are tracked right in your browser.
             </p>
             <div className="hero__actions">
               <a className="btn btn--primary btn--lg" href={routeHref('workspace')}>
-                <Hand size={20} aria-hidden="true" />
-                Try hand tracking
+                <Pencil size={20} aria-hidden="true" />
+                Start drawing
                 <ArrowRight size={20} aria-hidden="true" />
               </a>
             </div>
@@ -97,8 +101,8 @@ export function HomeScreen() {
             <Sparkles size={24} aria-hidden="true" className="info-card__icon" />
             <h2>Coming next</h2>
             <p>
-              Drawing in the air with hand gestures, then writing letters and numbers in the air and turning them into
-              typed text.
+              Writing letters and numbers in the air and turning them into typed text, then saving and exporting your
+              drawings.
             </p>
           </article>
         </section>

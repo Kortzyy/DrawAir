@@ -49,3 +49,10 @@ export function mapPoint(t: ViewTransform, nx: number, ny: number): Point {
     y: t.offsetY + ny * t.drawnHeight,
   }
 }
+
+/** The inverse of mapPoint: view pixels back to a normalized point (0..1). */
+export function unmapPoint(t: ViewTransform, x: number, y: number): Point {
+  const nx = t.drawnWidth > 0 ? (x - t.offsetX) / t.drawnWidth : 0
+  const ny = t.drawnHeight > 0 ? (y - t.offsetY) / t.drawnHeight : 0
+  return { x: t.mirrored ? 1 - nx : nx, y: ny }
+}

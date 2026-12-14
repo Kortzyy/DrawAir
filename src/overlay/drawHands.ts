@@ -1,6 +1,9 @@
-// Draws the tracked hands over the camera view: bones, joints, a ring on the
-// index fingertip and a Left/Right label.
+// Draws the tracked hands over the camera view: bones, joints and a
+// Left/Right label, plus the pen: the cursor at the index fingertip in the
+// color of its mode, the ring that fills while a button is pressed by
+// pointing, and the ring that fills while a fist is held.
 
+import type { PenOverlay } from '../interaction/airController.ts'
 import { mapPoint, type Point, type Size, type ViewTransform } from '../mapping/viewMapping.ts'
 import type { TrackedHand } from '../vision/hands.ts'
 import { HAND_CONNECTIONS, Landmark } from '../vision/landmarks.ts'
@@ -21,21 +24,126 @@ export const overlayStyle = {
   labelBackground: 'rgba(10, 14, 39, 0.78)',
   labelBorder: 'rgba(255, 255, 255, 0.28)',
   labelText: '#FFFFFF',
+  // The hand without the pen is drawn faintly.
+  otherHandAlpha: 0.4,
+  // Gesture mode colors, as in design/tokens.css.
+  draw: '#22D3EE',
+  select: '#A78BFA',
+  pause: '#FBBF24',
+  command: '#F87171',
+  neutral: '#FFFFFF',
 } as const
 
+/**
+ * @param pen the pen to draw, null when no hand holds it, or undefined to mark
+ *   every index fingertip as in the plain tracking view
+ */
 export function drawHands(
   ctx: CanvasRenderingContext2D,
   hands: readonly TrackedHand[],
   transform: ViewTransform,
   view: Size,
+  pen?: PenOverlay | null,
 ): void {
   ctx.clearRect(0, 0, view.width, view.height)
-  for (const hand of hands) {
+  const alphaOf = (i: number) => (pen && pen.handIndex !== i ? overlayStyle.otherHandAlpha : 1)
+  const wrists = hands.map((hand, i) => {
+    ctx.globalAlpha = alphaOf(i)
     const points = hand.landmarks.map((l) => mapPoint(transform, l.x, l.y))
     drawSkeleton(ctx, points)
-    drawFingertip(ctx, points[Landmark.INDEX_TIP])
-    if (hand.side) drawLabel(ctx, points[Landmark.WRIST], hand.side, view)
+    if (pen === undefined) drawFingertip(ctx, points[Landmark.INDEX_TIP])
+    return points[Landmark.WRIST]
+  })
+  ctx.globalAlpha = 1
+  if (pen) drawPen(ctx, pen)
+  // Labels go on top, so the fist ring, which passes near the wrist, never hides them.
+  hands.forEach((hand, i) => {
+    ctx.globalAlpha = alphaOf(i)
+    if (hand.side) drawLabel(ctx, wrists[i], hand.side, view)
+  })
+  ctx.globalAlpha = 1
+}
+
+function drawPen(ctx: CanvasRenderingContext2D, pen: PenOverlay): void {
+  const { tip } = pen
+  switch (pen.mode) {
+    case 'draw':
+      if (pen.tool === 'eraser') {
+        ring(ctx, tip, Math.max(6, pen.inkRadius), overlayStyle.neutral, 2, [5, 4])
+      } else {
+        // A dot the size and color of the line, ringed so it shows on any ink.
+        const r = Math.max(3, pen.inkRadius)
+        ring(ctx, tip, r + 5, overlayStyle.draw, 2)
+        ctx.beginPath()
+        ctx.arc(tip.x, tip.y, r, 0, Math.PI * 2)
+        ctx.fillStyle = pen.color
+        ctx.fill()
+      }
+      break
+    case 'select':
+      ring(ctx, tip, 14, overlayStyle.select, 3)
+      dot(ctx, tip, 3, overlayStyle.select)
+      progressRing(ctx, tip, 22, pen.dwell, overlayStyle.select)
+      break
+    case 'pause':
+      ring(ctx, tip, 11, overlayStyle.pause, 3)
+      break
+    case 'command':
+      if (pen.fist) progressRing(ctx, pen.fist.center, pen.fist.radius, pen.fist.progress, overlayStyle.command, true)
+      else ring(ctx, tip, 11, overlayStyle.command, 3)
+      break
+    default:
+      ring(ctx, tip, 11, overlayStyle.neutral, 2)
   }
+}
+
+/** A circle with a dark outline, so it is visible on light and dark backgrounds. */
+function ring(ctx: CanvasRenderingContext2D, c: Point, r: number, color: string, width: number, dash: number[] = []) {
+  ctx.beginPath()
+  ctx.arc(c.x, c.y, r, 0, Math.PI * 2)
+  ctx.setLineDash([])
+  ctx.lineWidth = width + 3
+  ctx.strokeStyle = overlayStyle.outline
+  ctx.stroke()
+  ctx.setLineDash(dash)
+  ctx.lineWidth = width
+  ctx.strokeStyle = color
+  ctx.stroke()
+  ctx.setLineDash([])
+}
+
+function dot(ctx: CanvasRenderingContext2D, c: Point, r: number, color: string) {
+  ctx.beginPath()
+  ctx.arc(c.x, c.y, r, 0, Math.PI * 2)
+  ctx.fillStyle = color
+  ctx.fill()
+}
+
+/** A faint track with an arc filling clockwise from the top. */
+function progressRing(
+  ctx: CanvasRenderingContext2D,
+  c: Point,
+  r: number,
+  progress: number,
+  color: string,
+  alwaysShowTrack = false,
+) {
+  if (progress <= 0 && !alwaysShowTrack) return
+  ctx.save()
+  ctx.globalAlpha = 0.35
+  ring(ctx, c, r, color, 4)
+  ctx.restore()
+  if (progress <= 0) return
+  const start = -Math.PI / 2
+  ctx.beginPath()
+  ctx.arc(c.x, c.y, r, start, start + Math.PI * 2 * Math.min(1, progress))
+  ctx.lineCap = 'round'
+  ctx.lineWidth = 9
+  ctx.strokeStyle = overlayStyle.outline
+  ctx.stroke()
+  ctx.lineWidth = 6
+  ctx.strokeStyle = color
+  ctx.stroke()
 }
 
 function drawSkeleton(ctx: CanvasRenderingContext2D, points: readonly Point[]): void {

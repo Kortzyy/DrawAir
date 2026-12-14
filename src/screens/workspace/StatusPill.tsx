@@ -1,4 +1,14 @@
-import { CircleExclamationPoint, Hand, LoaderCircle, ScanEye, VideoOff } from 'lucide-react'
+import {
+  CircleExclamationPoint,
+  Eraser,
+  Hand,
+  HandFist,
+  LoaderCircle,
+  MousePointer2,
+  Pencil,
+  ScanEye,
+  VideoOff,
+} from 'lucide-react'
 import type { StatusIcon, WorkspaceStatus } from './status.ts'
 
 const icons: Record<StatusIcon, typeof Hand> = {
@@ -7,6 +17,11 @@ const icons: Record<StatusIcon, typeof Hand> = {
   alert: CircleExclamationPoint,
   hand: Hand,
   tracking: ScanEye,
+  draw: Pencil,
+  erase: Eraser,
+  select: MousePointer2,
+  pause: Hand,
+  fist: HandFist,
 }
 
 /** Announced politely to screen readers whenever it changes. */

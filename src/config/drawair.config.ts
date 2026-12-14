@@ -36,3 +36,84 @@ export const overlayConfig = {
   // has held this long, so a single missed frame does not make it flicker.
   statusSettleMs: 300,
 } as const
+
+// Smoothing of the fingertip with the One Euro filter (see docs/gestures.md).
+// Positions are measured in camera-frame heights, so 1 means the full height of
+// the picture and the numbers do not depend on the camera's resolution.
+export const smoothingConfig = {
+  // How firmly a slow or still fingertip is steadied, in hertz. Lower is
+  // steadier, but slow movements trail a little more.
+  minCutoffHz: 1.2,
+  // How quickly the smoothing lets go as the fingertip speeds up. Higher means
+  // less lag on fast strokes, but more jitter.
+  beta: 6,
+  // Smoothing of the speed estimate itself, in hertz.
+  speedCutoffHz: 1,
+} as const
+
+// How a hand pose is read (see docs/gestures.md).
+export const gestureConfig = {
+  // A finger counts as raised when its middle joint bends less than this…
+  raisedMaxBendDeg: 45,
+  // …and its tip is farther from the wrist than its middle joint by at least
+  // this share of the palm's length (wrist to the base of the middle finger).
+  raisedMinExtension: 0.1,
+  // In a fist the thumb rests against the index or middle finger: its tip is
+  // closer than this share of the palm's length. A thumbs-up is not a fist.
+  fistThumbMaxGap: 0.55,
+  // A new pose takes over only after it has held this long, so a one-frame
+  // flicker can neither start nor stop a line.
+  holdMs: 100,
+  // The line being drawn ends when the drawing hand has been out of view this long.
+  lostHandMs: 250,
+  // A hand that moves farther than this between frames (in frame widths) is
+  // treated as a different hand.
+  maxHandJump: 0.2,
+} as const
+
+// Pressing buttons by hovering over them with two fingers.
+export const dwellConfig = {
+  // Hold the pointer on a button this long to press it.
+  pressMs: 600,
+  // A pointer this close to a button (in screen pixels) still counts as on it.
+  hitSlopPx: 12,
+} as const
+
+// The closed-fist command.
+export const commandConfig = {
+  // Hold a fist this long to clear the canvas. A ring fills meanwhile.
+  fistHoldMs: 1200,
+  // How long the "Canvas cleared" message, with its Undo button, stays up.
+  undoToastMs: 6000,
+} as const
+
+// Ink, sizes and history.
+export const inkConfig = {
+  colors: [
+    { name: 'Cyan', value: '#22D3EE' },
+    { name: 'Violet', value: '#A78BFA' },
+    { name: 'Pink', value: '#F472B6' },
+    { name: 'Red', value: '#F87171' },
+    { name: 'Amber', value: '#FBBF24' },
+    { name: 'Green', value: '#34D399' },
+    { name: 'White', value: '#FFFFFF' },
+    { name: 'Black', value: '#0F172A' },
+  ],
+  defaultColor: '#22D3EE',
+  // Line widths as a share of the drawing's height, so lines keep their look
+  // when the window or camera resolution changes.
+  sizes: [
+    { id: 'S', name: 'Thin', share: 0.006 },
+    { id: 'M', name: 'Medium', share: 0.012 },
+    { id: 'L', name: 'Thick', share: 0.024 },
+  ],
+  defaultSize: 'M',
+  // The eraser is this many times wider than the brush at the same size.
+  eraserScale: 3,
+  // Points closer together than this share of the drawing's height are skipped,
+  // which keeps long strokes light without changing their shape.
+  minPointGap: 0.0015,
+  // Steps that can be undone. Older steps are forgotten, so memory use stays
+  // flat in long sessions.
+  maxUndo: 100,
+} as const

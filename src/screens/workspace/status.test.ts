@@ -21,4 +21,27 @@ describe('workspaceStatus', () => {
     expect(workspaceStatus({ phase: 'live' }, ready, 1).text).toBe('Tracking 1 hand')
     expect(workspaceStatus({ phase: 'live' }, ready, 2).text).toBe('Tracking 2 hands')
   })
+
+  it('names the pen mode with a word, not only a color', () => {
+    const live = { phase: 'live' } as const
+    expect(workspaceStatus(live, ready, 1, { mode: 'draw', tool: 'brush' })).toMatchObject({
+      tone: 'draw',
+      icon: 'draw',
+      text: 'Drawing',
+    })
+    expect(workspaceStatus(live, ready, 1, { mode: 'draw', tool: 'eraser' }).text).toBe('Erasing')
+    expect(workspaceStatus(live, ready, 1, { mode: 'select' }).text).toBe('Select')
+    expect(workspaceStatus(live, ready, 1, { mode: 'pause' }).text).toBe('Paused')
+    expect(workspaceStatus(live, ready, 1, { mode: 'command', step: 'hold' }).text).toBe('Hold to clear')
+    expect(workspaceStatus(live, ready, 1, { mode: 'command', step: 'empty' }).text).toBe('Nothing to clear')
+    expect(workspaceStatus(live, ready, 1, { mode: 'command', step: 'done' }).text).toBe('Cleared')
+  })
+
+  it('shows the pen mode as soon as it is known, even before the hand count settles', () => {
+    expect(workspaceStatus({ phase: 'live' }, ready, 0, { mode: 'draw', tool: 'brush' }).text).toBe('Drawing')
+  })
+
+  it('falls back to the hand count while the pose is being read', () => {
+    expect(workspaceStatus({ phase: 'live' }, ready, 2, { mode: 'none' }).text).toBe('Tracking 2 hands')
+  })
 })

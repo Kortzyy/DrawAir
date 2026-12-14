@@ -32,6 +32,11 @@ export class Settled<T> {
     return this.current
   }
 
+  /** True while a different value is waiting to take over. */
+  get changing(): boolean {
+    return this.pending !== this.current
+  }
+
   reset(value: T): void {
     this.current = value
     this.pending = value

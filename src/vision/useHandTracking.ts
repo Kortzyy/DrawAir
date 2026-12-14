@@ -3,12 +3,27 @@
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { metricsConfig, overlayConfig } from '../config/drawair.config.ts'
+import type { PenOverlay } from '../interaction/airController.ts'
+import type { Size } from '../mapping/viewMapping.ts'
 import { EMPTY_METRICS, type MetricsSnapshot, TrackingMeter } from '../metrics/trackingMeter.ts'
 import { OverlayRenderer } from '../overlay/OverlayRenderer.ts'
 import { Settled } from '../state/settle.ts'
 import { type Delegate, type HandTracker, loadHandTracker } from './handTracker.ts'
-import { toTrackedHands } from './hands.ts'
+import { type TrackedHand, toTrackedHands } from './hands.ts'
 import { startTrackingLoop } from './trackingLoop.ts'
+
+export interface FrameContext {
+  /** performance.now() when the frame was analysed. */
+  now: number
+  /** Camera frame size in pixels. */
+  video: Size
+  /** Stage size in CSS pixels. */
+  view: Size
+  mirrored: boolean
+}
+
+/** Called with every frame's hands; returns the pen for the overlay to draw. */
+export type FrameHandler = (hands: readonly TrackedHand[], frame: FrameContext) => PenOverlay | null
 
 export type TrackerState =
   | { phase: 'loading' }
@@ -29,6 +44,8 @@ interface Options {
   /** True while the camera is live. */
   active: boolean
   mirrored: boolean
+  /** Turns hands into drawing; runs before the overlay is drawn. */
+  onFrame?: FrameHandler
 }
 
 /** What happened to one attempt at loading the tracker. */
@@ -38,7 +55,7 @@ interface Outcome {
   state: Exclude<TrackerState, { phase: 'loading' }>
 }
 
-export function useHandTracking({ videoRef, canvasRef, active, mirrored }: Options): HandTracking {
+export function useHandTracking({ videoRef, canvasRef, active, mirrored, onFrame }: Options): HandTracking {
   const [preference, setPreference] = useState<Delegate | 'auto'>('auto')
   const [attempt, setAttempt] = useState(0)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
@@ -54,9 +71,11 @@ export function useHandTracking({ videoRef, canvasRef, active, mirrored }: Optio
 
   // Read by the per-frame loop without restarting it.
   const mirroredRef = useRef(mirrored)
+  const onFrameRef = useRef(onFrame)
   useEffect(() => {
     mirroredRef.current = mirrored
-  }, [mirrored])
+    onFrameRef.current = onFrame
+  }, [mirrored, onFrame])
 
   // Load the model and runtime. They are fetched once and kept for the visit.
   useEffect(() => {
@@ -92,7 +111,13 @@ export function useHandTracking({ videoRef, canvasRef, active, mirrored }: Optio
     const stop = startTrackingLoop(video, instance, {
       onResult(result, timing) {
         const hands = toTrackedHands(result)
-        renderer.render(hands, { width: video.videoWidth, height: video.videoHeight }, mirroredRef.current)
+        const source = { width: video.videoWidth, height: video.videoHeight }
+        const mirrored = mirroredRef.current
+        const handler = onFrameRef.current
+        const pen = handler
+          ? handler(hands, { now: timing.startedAt, video: source, view: renderer.viewSize, mirrored })
+          : undefined
+        renderer.render(hands, source, mirrored, pen)
         const drawnAt = performance.now()
         meter.record(timing, drawnAt)
         const count = settledCount.update(hands.length, drawnAt)

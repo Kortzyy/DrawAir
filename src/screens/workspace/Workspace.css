@@ -14,11 +14,19 @@
 }
 
 .stage__video,
+.stage__ink,
 .stage__overlay {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+/* The hands and the pointer are drawn above the tools, so the ring that fills
+   while a button is pressed by pointing stays visible. Clicks pass through. */
+.stage__overlay {
+  z-index: 10;
+  pointer-events: none;
 }
 
 .stage__video {
@@ -96,6 +104,43 @@
 
 .status-pill--bad svg {
   color: var(--color-danger);
+}
+
+/* Pen modes: a colored icon and edge, always with a word as well */
+.status-pill--draw {
+  border-color: rgba(34, 211, 238, 0.65);
+}
+
+.status-pill--draw svg {
+  color: var(--color-draw);
+}
+
+.status-pill--select {
+  border-color: rgba(167, 139, 250, 0.65);
+}
+
+.status-pill--select svg {
+  color: var(--color-select);
+}
+
+.status-pill--pause {
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+.status-pill--pause svg {
+  color: var(--color-pause);
+}
+
+.status-pill--command {
+  border-color: rgba(248, 113, 113, 0.7);
+}
+
+.status-pill--command svg {
+  color: var(--color-command);
+}
+
+.flip-x {
+  transform: scaleX(-1);
 }
 
 .camera-picker {
@@ -188,23 +233,332 @@
   }
 }
 
-/* Hint when no hand is in view */
-.hint {
+/* Drawing tools, floating at the left. Their lists open above the guide and
+   the message; only the pointer layer is higher. */
+.toolbar {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: max(var(--space-6), calc(env(safe-area-inset-left) + var(--space-4)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  transform: translateY(-50%);
+  animation: fade-in var(--duration-slow) var(--ease-out);
+}
+
+.toolbar__divider {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--color-border-subtle);
+}
+
+.toolbar__slot {
+  position: relative;
+}
+
+.tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.tool:hover {
+  background: var(--color-surface-hover);
+}
+
+.tool:active {
+  transform: scale(0.96);
+}
+
+.tool[aria-pressed='true'] {
+  border-color: rgba(34, 211, 238, 0.7);
+  background: rgba(34, 211, 238, 0.16);
+}
+
+.tool:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+.tool--danger:not(:disabled):hover {
+  color: var(--color-danger);
+}
+
+/* The control under the two-finger pointer */
+.is-pointed {
+  border-color: var(--color-select) !important;
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.35);
+  transform: scale(1.06);
+}
+
+.tool__tip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--space-3));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: rgba(10, 14, 39, 0.92);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.tool:hover .tool__tip,
+.tool:focus-visible .tool__tip,
+.tool.is-pointed .tool__tip {
+  opacity: 1;
+}
+
+.tool[aria-expanded='true'] .tool__tip {
+  display: none;
+}
+
+kbd {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  color: var(--color-text-muted);
+  font: 600 var(--text-xs) var(--font-body);
+}
+
+.swatch-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow:
+    0 0 0 2px var(--color-bg),
+    0 0 0 3px rgba(255, 255, 255, 0.55);
+}
+
+.size-dot {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Color and size lists */
+.flyout {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--space-4));
+  z-index: 1;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  /* Opaque: inside the toolbar's own blur, the browser cannot blur what lies
+     behind a list, so text under it (the gesture guide) would show through. */
+  background: var(--color-bg);
+  box-shadow: var(--shadow-panel);
+  transform: translateY(-50%);
+  animation: fade-in var(--duration-base) var(--ease-out);
+}
+
+.flyout--colors {
+  grid-template-columns: repeat(4, 52px);
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.swatch::before {
+  content: '';
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.swatch:hover {
+  border-color: var(--color-border);
+}
+
+.swatch[aria-pressed='true'] {
+  border-color: #fff;
+}
+
+.size-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 148px;
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.size-option .size-dot {
+  margin: 0 calc((20px - var(--dot)) / 2);
+}
+
+.size-option:hover {
+  background: var(--color-surface-hover);
+}
+
+.size-option[aria-pressed='true'] {
+  border-color: rgba(34, 211, 238, 0.7);
+  background: rgba(34, 211, 238, 0.16);
+}
+
+/* Gesture guide, shown while no hand is in view */
+.guide {
   position: absolute;
   left: 50%;
   bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 88px);
-  width: max-content;
-  max-width: calc(100% - 2 * var(--space-4));
-  margin: 0;
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-sm);
-  text-align: center;
+  width: min(780px, calc(100% - 2 * var(--space-4)));
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
   transform: translateX(-50%);
-  animation: hint-in var(--duration-slow) var(--ease-out);
+  animation: fade-in var(--duration-slow) var(--ease-out);
 }
 
-@keyframes hint-in {
+.guide__title {
+  margin-bottom: var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-align: center;
+}
+
+.guide__list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide__item {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.guide__item p {
+  display: grid;
+  gap: 2px;
+}
+
+.guide__item strong {
+  color: var(--mode);
+}
+
+.guide__item span {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.guide__item--draw {
+  --mode: var(--color-draw);
+}
+
+.guide__item--select {
+  --mode: var(--color-select);
+}
+
+.guide__item--pause {
+  --mode: var(--color-pause);
+}
+
+.guide__item--command {
+  --mode: var(--color-command);
+}
+
+.glyph {
+  width: 60px;
+  height: 60px;
+  padding: 6px;
+  border: 1.5px solid var(--mode);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.glyph__bones {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph__joint {
+  fill: #fff;
+}
+
+.glyph__tip {
+  fill: var(--mode);
+  stroke: var(--color-bg);
+  stroke-width: 1.5;
+}
+
+/* "Canvas cleared" with a way back */
+.toast {
+  position: absolute;
+  top: calc(max(var(--space-4), env(safe-area-inset-top)) + 64px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-5);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-panel);
+  font-weight: 600;
+  transform: translateX(-50%);
+  animation: fade-in var(--duration-base) var(--ease-out);
+}
+
+.toast__undo {
+  border-radius: var(--radius-pill);
+}
+
+@keyframes fade-in {
   from {
     opacity: 0;
   }
@@ -296,9 +650,80 @@
     white-space: nowrap;
   }
 
-  .hint {
-    bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 112px);
-    width: auto;
-    border-radius: var(--radius-md);
+  /* The tools move to a bar along the bottom, above the counter. */
+  .toolbar {
+    top: auto;
+    bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 64px);
+    left: 50%;
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 2px;
+    width: max-content;
+    max-width: calc(100% - 2 * var(--space-4));
+    padding: var(--space-1);
+    transform: translateX(-50%);
+  }
+
+  .toolbar__divider {
+    width: 1px;
+    height: auto;
+    margin: var(--space-2) 2px;
+  }
+
+  .toolbar__slot {
+    position: static;
+  }
+
+  .tool {
+    width: var(--target-min);
+    height: var(--target-min);
+  }
+
+  .tool__tip {
+    display: none;
+  }
+
+  .flyout {
+    top: auto;
+    bottom: calc(100% + var(--space-2));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .guide {
+    bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 128px);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .guide__title {
+    margin-bottom: var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .guide__list {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3) var(--space-2);
+  }
+
+  .guide__item {
+    gap: var(--space-1);
+  }
+
+  .guide__item strong {
+    font-size: var(--text-sm);
+  }
+
+  .guide__item span {
+    font-size: var(--text-xs);
+  }
+
+  .glyph {
+    width: 44px;
+    height: 44px;
+    padding: 4px;
+  }
+
+  .toast {
+    top: calc(max(var(--space-4), env(safe-area-inset-top)) + 60px);
   }
 }

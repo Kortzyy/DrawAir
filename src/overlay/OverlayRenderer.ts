@@ -2,6 +2,7 @@
 // density, and draws each frame's hands onto it.
 
 import { overlayConfig } from '../config/drawair.config.ts'
+import type { PenOverlay } from '../interaction/airController.ts'
 import { coverTransform, type Size } from '../mapping/viewMapping.ts'
 import type { TrackedHand } from '../vision/hands.ts'
 import { drawHands } from './drawHands.ts'
@@ -23,10 +24,15 @@ export class OverlayRenderer {
     this.resize()
   }
 
-  render(hands: readonly TrackedHand[], source: Size, mirrored: boolean): void {
+  /** The stage size in CSS pixels. */
+  get viewSize(): Size {
+    return this.view
+  }
+
+  render(hands: readonly TrackedHand[], source: Size, mirrored: boolean, pen?: PenOverlay | null): void {
     if (this.view.width === 0 || this.view.height === 0) return
     this.ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0)
-    drawHands(this.ctx, hands, coverTransform(source, this.view, mirrored), this.view)
+    drawHands(this.ctx, hands, coverTransform(source, this.view, mirrored), this.view, pen)
   }
 
   clear(): void {
