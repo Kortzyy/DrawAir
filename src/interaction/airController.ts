@@ -16,8 +16,8 @@
 // was a flicker, they are added to the line as usual. So lines start and end
 // where the finger really was, without hooks.
 
-import { commandConfig, dwellConfig, gestureConfig, inkConfig, smoothingConfig } from '../config/drawair.config.ts'
-import { type InkDocument, type InkPoint, type InkTool, isBlank, type Stroke } from '../drawing/document.ts'
+import { dwellConfig, gestureConfig, inkConfig, smoothingConfig } from '../config/drawair.config.ts'
+import type { InkDocument, InkPoint, InkTool, Stroke } from '../drawing/document.ts'
 import { choosePenHand, type Point2, wristOf } from '../gestures/penHand.ts'
 import { classifyPose, type Pose } from '../gestures/pose.ts'
 import { coverTransform, mapPoint, type Point, type Size, unmapPoint } from '../mapping/viewMapping.ts'
@@ -43,14 +43,22 @@ export interface PenSettings {
   color: string
   /** Brush width as a share of the drawing's height. */
   sizeShare: number
+  /** How long a fist is held before its command runs. */
+  fistHoldMs: number
 }
 
 export interface AirControllerDeps<T> {
   settings(): PenSettings
+  /** The drawing new lines are added to. Its artboard, once set, is theirs too. */
   document(): InkDocument
   commitStroke(stroke: Stroke, artboard: Size): void
-  /** Clears the canvas; returns false if it was already empty. */
-  clearCanvas(): boolean
+  /**
+   * The held fist's command: clears the drawing, or in Air Writing deletes
+   * the last character. Returns false if there was nothing to remove.
+   */
+  clear(): boolean
+  /** Whether the fist's command has anything to remove. */
+  canClear(): boolean
   /** The button under a point in view pixels, or null. */
   hitTest(x: number, y: number): T | null
   press(target: T): void
@@ -170,7 +178,7 @@ export class AirController<T> {
     if (stable === 'select') {
       dwell = this.point(tip, frame.now)
     } else if (stable === 'fist') {
-      fist = this.holdFist(hand, frame)
+      fist = this.holdFist(hand, frame, settings.fistHoldMs)
     }
     this.setStatus(this.statusOf(stable, settings))
 
@@ -293,17 +301,17 @@ export class AirController<T> {
   }
 
   /** Fills the ring while a fist is held, and clears when it is full. Returns the ring, if one shows. */
-  private holdFist(hand: TrackedHand, frame: FrameInput): PenOverlay['fist'] {
+  private holdFist(hand: TrackedHand, frame: FrameInput, holdMs: number): PenOverlay['fist'] {
     if (this.fistDone || this.fistSince === null) return null
-    if (isBlank(this.deps.document())) {
+    if (!this.deps.canClear()) {
       // Nothing to clear: no ring, and the hold starts over if something appears.
       this.fistSince = frame.now
       return null
     }
-    const progress = Math.min(1, (frame.now - this.fistSince) / commandConfig.fistHoldMs)
+    const progress = Math.min(1, (frame.now - this.fistSince) / holdMs)
     if (progress >= 1) {
       this.fistDone = true
-      this.deps.clearCanvas()
+      this.deps.clear()
       return null
     }
     const t = coverTransform(frame.video, frame.view, frame.mirrored)
@@ -327,7 +335,7 @@ export class AirController<T> {
         return { mode: 'select' }
       case 'fist':
         if (this.fistDone) return { mode: 'command', step: 'done' }
-        return { mode: 'command', step: isBlank(this.deps.document()) ? 'empty' : 'hold' }
+        return { mode: 'command', step: this.deps.canClear() ? 'hold' : 'empty' }
       default:
         return { mode: 'pause' }
     }

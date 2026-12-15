@@ -55,6 +55,11 @@
     max(var(--space-4), env(safe-area-inset-left));
 }
 
+.topbar__status {
+  display: flex;
+  min-width: 0;
+}
+
 .topbar__tools {
   display: flex;
   align-items: center;
@@ -71,9 +76,79 @@
 }
 
 .toggle[aria-pressed='true'],
-.topbar .toggle.glass[aria-pressed='true'] {
+.toggle[aria-expanded='true'],
+.topbar .toggle.glass[aria-pressed='true'],
+.topbar .toggle.glass[aria-expanded='true'] {
   border-color: rgba(34, 211, 238, 0.75);
   background: rgba(15, 60, 80, 0.72);
+}
+
+/* Two or three choices side by side: Draw | Write, ABC | abc | 123 */
+.segmented {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+}
+
+.segmented__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 40px;
+  min-height: 38px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.segmented__option:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.segmented__option:active {
+  transform: scale(0.97);
+}
+
+.segmented__option[aria-pressed='true'] {
+  border-color: rgba(34, 211, 238, 0.7);
+  background: rgba(34, 211, 238, 0.18);
+  color: var(--color-text);
+}
+
+/* A square button with only an icon; its name is in aria-label. */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.icon-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
 }
 
 .status-pill {
@@ -233,10 +308,12 @@
   }
 }
 
-/* Drawing tools, floating at the left. Their lists open above the guide and
+/* Drawing tools, floating on the side of the drawing hand. They sit in the
+   bottom dock but leave it on wide screens (the dock is not a containing
+   block, so fixed means the screen). Their lists open above the guide and
    the message; only the pointer layer is higher. */
 .toolbar {
-  position: absolute;
+  position: fixed;
   z-index: 2;
   top: 50%;
   left: max(var(--space-6), calc(env(safe-area-inset-left) + var(--space-4)));
@@ -299,6 +376,11 @@
   color: var(--color-danger);
 }
 
+.toolbar--right {
+  right: max(var(--space-6), calc(env(safe-area-inset-right) + var(--space-4)));
+  left: auto;
+}
+
 /* The control under the two-finger pointer */
 .is-pointed {
   border-color: var(--color-select) !important;
@@ -332,6 +414,11 @@
   opacity: 1;
 }
 
+.toolbar--right .tool__tip {
+  right: calc(100% + var(--space-3));
+  left: auto;
+}
+
 .tool[aria-expanded='true'] .tool__tip {
   display: none;
 }
@@ -362,6 +449,11 @@ kbd {
 }
 
 /* Color and size lists */
+.toolbar--right .flyout {
+  right: calc(100% + var(--space-4));
+  left: auto;
+}
+
 .flyout {
   position: absolute;
   top: 50%;
@@ -442,25 +534,34 @@ kbd {
   background: rgba(34, 211, 238, 0.16);
 }
 
-/* Gesture guide, shown while no hand is in view */
+/* Gesture guide: by itself when no hand has been in view for a moment, and from Help */
 .guide {
-  position: absolute;
-  left: 50%;
-  bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 88px);
-  width: min(780px, calc(100% - 2 * var(--space-4)));
-  padding: var(--space-5) var(--space-6);
+  align-self: center;
+  width: min(780px, 100%);
+  padding: var(--space-4) var(--space-6) var(--space-5);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
-  transform: translateX(-50%);
-  animation: fade-in var(--duration-slow) var(--ease-out);
+  animation: rise-in var(--duration-slow) var(--ease-out);
+}
+
+.guide__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .guide__title {
-  margin-bottom: var(--space-4);
+  flex: 1;
+  padding-left: var(--target-min);
   font-family: var(--font-body);
   font-size: var(--text-base);
   font-weight: 600;
   text-align: center;
+}
+
+.guide__close {
+  flex-shrink: 0;
 }
 
 .guide__list {
@@ -495,49 +596,6 @@ kbd {
   line-height: 1.35;
 }
 
-.guide__item--draw {
-  --mode: var(--color-draw);
-}
-
-.guide__item--select {
-  --mode: var(--color-select);
-}
-
-.guide__item--pause {
-  --mode: var(--color-pause);
-}
-
-.guide__item--command {
-  --mode: var(--color-command);
-}
-
-.glyph {
-  width: 60px;
-  height: 60px;
-  padding: 6px;
-  border: 1.5px solid var(--mode);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.glyph__bones {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.9);
-  stroke-width: 3.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.glyph__joint {
-  fill: #fff;
-}
-
-.glyph__tip {
-  fill: var(--mode);
-  stroke: var(--color-bg);
-  stroke-width: 1.5;
-}
-
 /* "Canvas cleared" with a way back */
 .toast {
   position: absolute;
@@ -564,13 +622,75 @@ kbd {
   }
 }
 
-/* Performance counter */
-.hud {
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Along the bottom: the guide, the drawing tools on small screens, the
+   performance numbers and the writing panel, stacked so none covers another.
+   Clicks pass through its empty parts to the page. */
+.dock {
   position: absolute;
-  left: max(var(--space-4), env(safe-area-inset-left));
+  right: max(var(--space-4), env(safe-area-inset-right));
   bottom: max(var(--space-4), env(safe-area-inset-bottom));
-  padding: var(--space-2) var(--space-4);
+  left: max(var(--space-4), env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.dock > * {
+  pointer-events: auto;
+}
+
+/* Performance numbers, folded to the tracking rate until opened */
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   border-radius: var(--radius-md);
+}
+
+.hud__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hud__toggle:hover {
+  background: var(--color-surface-hover);
+}
+
+.hud__toggle svg:first-child {
+  color: var(--color-draw);
+}
+
+.hud__summary {
+  min-width: 6ch;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.hud__chevron {
+  color: var(--color-text-muted);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.hud--open .hud__chevron {
+  transform: rotate(180deg);
 }
 
 .hud__list {
@@ -578,6 +698,7 @@ kbd {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-5);
   margin: 0;
+  padding: var(--space-1) var(--space-4) var(--space-2) var(--space-2);
 }
 
 .hud__item {
@@ -599,8 +720,11 @@ kbd {
   font-weight: 600;
 }
 
-@media (max-width: 640px) {
+/* Narrow screens: the mode switch shows only icons, the status moves to a
+   second row, and the drawing tools join the bottom dock as a bar. */
+@media (max-width: 720px) {
   .topbar {
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
 
@@ -609,13 +733,24 @@ kbd {
     padding: 0;
   }
 
-  .btn__label {
+  .btn__label,
+  .segmented--modes .segmented__option span {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
+  }
+
+  .segmented--modes .segmented__option {
+    padding: 0 var(--space-3);
+  }
+
+  .topbar__status {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
   }
 
   .status-pill {
@@ -626,18 +761,16 @@ kbd {
     max-width: 7rem;
   }
 
-  .hud {
-    right: max(var(--space-4), env(safe-area-inset-right));
-  }
-
-  .hud {
-    padding: var(--space-2) var(--space-3);
+  .hud--open {
+    align-self: stretch;
   }
 
   .hud__list {
+    flex: 1 1 100%;
     flex-wrap: nowrap;
     justify-content: space-between;
     gap: var(--space-2);
+    padding: 0 var(--space-3) var(--space-2);
   }
 
   .hud__item dt {
@@ -650,18 +783,19 @@ kbd {
     white-space: nowrap;
   }
 
-  /* The tools move to a bar along the bottom, above the counter. */
-  .toolbar {
+  .toolbar,
+  .toolbar--right {
+    position: relative;
     top: auto;
-    bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 64px);
-    left: 50%;
+    right: auto;
+    left: auto;
+    align-self: center;
     flex-flow: row wrap;
     justify-content: center;
     gap: 2px;
-    width: max-content;
-    max-width: calc(100% - 2 * var(--space-4));
+    max-width: 100%;
     padding: var(--space-1);
-    transform: translateX(-50%);
+    transform: none;
   }
 
   .toolbar__divider {
@@ -683,21 +817,27 @@ kbd {
     display: none;
   }
 
-  .flyout {
+  .flyout,
+  .toolbar--right .flyout {
     top: auto;
+    right: auto;
     bottom: calc(100% + var(--space-2));
     left: 50%;
     transform: translateX(-50%);
   }
 
   .guide {
-    bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 128px);
-    padding: var(--space-3) var(--space-4) var(--space-4);
+    padding: var(--space-3) var(--space-3) var(--space-4);
+  }
+
+  .guide__head {
+    margin-bottom: var(--space-2);
   }
 
   .guide__title {
-    margin-bottom: var(--space-3);
     font-size: var(--text-sm);
+    text-align: left;
+    padding-left: var(--space-2);
   }
 
   .guide__list {
@@ -717,13 +857,13 @@ kbd {
     font-size: var(--text-xs);
   }
 
-  .glyph {
+  .guide .glyph {
     width: 44px;
     height: 44px;
     padding: 4px;
   }
 
   .toast {
-    top: calc(max(var(--space-4), env(safe-area-inset-top)) + 60px);
+    top: calc(max(var(--space-4), env(safe-area-inset-top)) + 112px);
   }
 }

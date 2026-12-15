@@ -37,6 +37,18 @@ describe('workspaceStatus', () => {
     expect(workspaceStatus(live, ready, 1, { mode: 'command', step: 'done' }).text).toBe('Cleared')
   })
 
+  it('uses Air Writing words in Write mode', () => {
+    const live = { phase: 'live' } as const
+    expect(workspaceStatus(live, ready, 1, { mode: 'draw', tool: 'brush' }, 'write')).toMatchObject({
+      icon: 'write',
+      text: 'Writing',
+    })
+    expect(workspaceStatus(live, ready, 1, { mode: 'command', step: 'hold' }, 'write').text).toBe('Hold to delete')
+    expect(workspaceStatus(live, ready, 1, { mode: 'command', step: 'empty' }, 'write').text).toBe('Nothing to delete')
+    expect(workspaceStatus(live, ready, 1, { mode: 'command', step: 'done' }, 'write').text).toBe('Deleted')
+    expect(workspaceStatus(live, ready, 1, { mode: 'pause' }, 'write').text).toBe('Paused')
+  })
+
   it('shows the pen mode as soon as it is known, even before the hand count settles', () => {
     expect(workspaceStatus({ phase: 'live' }, ready, 0, { mode: 'draw', tool: 'brush' }).text).toBe('Drawing')
   })

@@ -35,6 +35,9 @@ export const overlayConfig = {
   // The hand count shown in the status bar changes only after the new count
   // has held this long, so a single missed frame does not make it flicker.
   statusSettleMs: 300,
+  // The gesture guide shows by itself once no hand has been in view this
+  // long, so it does not pop up each time the hand leaves for a moment.
+  guideDelayMs: 1500,
 } as const
 
 // Smoothing of the fingertip with the One Euro filter (see docs/gestures.md).
@@ -116,4 +119,31 @@ export const inkConfig = {
   // Steps that can be undone. Older steps are forgotten, so memory use stays
   // flat in long sessions.
   maxUndo: 100,
+} as const
+
+// Air Writing mode: one letter or digit at a time, read by DrawAir's own model
+// (see ml/README.md).
+export const writingConfig = {
+  // Once the pen has been lifted for this long, the letter is read and typed.
+  // A new line started before then belongs to the same letter.
+  letterPauseMs: 1000,
+  // Hold a fist this long to delete the last letter (or the letter being written).
+  deleteHoldMs: 700,
+  // Writing lines: their color, and their width as a share of the picture's
+  // height. Thicker than the medium brush, so letters are easy to see.
+  inkColor: '#22D3EE',
+  lineShare: 0.016,
+  // A letter smaller than this share of the picture's height is taken as a
+  // stray touch and ignored.
+  minLetterShare: 0.04,
+  // How many guesses are offered for the last letter.
+  guesses: 3,
+  // How long short messages such as "Copied" stay up.
+  noticeMs: 2500,
+  // How the strokes are drawn for the model. They match the training data:
+  // the letter's longer side fills 20 of the model's 28 pixels. The line
+  // width read best in ml/check_line_width.py (see ml/README.md).
+  modelFrame: 28,
+  modelBox: 20,
+  modelLineWidth: 3.6,
 } as const

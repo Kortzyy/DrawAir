@@ -6,6 +6,7 @@ import {
   LoaderCircle,
   MousePointer2,
   Pencil,
+  PenLine,
   ScanEye,
   VideoOff,
 } from 'lucide-react'
@@ -18,6 +19,7 @@ const icons: Record<StatusIcon, typeof Hand> = {
   hand: Hand,
   tracking: ScanEye,
   draw: Pencil,
+  write: PenLine,
   erase: Eraser,
   select: MousePointer2,
   pause: Hand,

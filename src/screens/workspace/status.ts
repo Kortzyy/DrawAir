@@ -3,6 +3,7 @@
 
 import type { CameraState } from '../../camera/useCamera.ts'
 import type { PenStatus } from '../../interaction/airController.ts'
+import type { WorkspaceMode } from '../../state/settingsStore.ts'
 import type { TrackerState } from '../../vision/useHandTracking.ts'
 
 export type StatusTone = 'neutral' | 'busy' | 'good' | 'warn' | 'bad' | 'draw' | 'select' | 'pause' | 'command'
@@ -13,6 +14,7 @@ export type StatusIcon =
   | 'hand'
   | 'tracking'
   | 'draw'
+  | 'write'
   | 'erase'
   | 'select'
   | 'pause'
@@ -26,11 +28,17 @@ export interface WorkspaceStatus {
 
 const NO_PEN: PenStatus = { mode: 'none' }
 
+const COMMAND_WORDS = {
+  draw: { hold: 'Hold to clear', empty: 'Nothing to clear', done: 'Cleared' },
+  write: { hold: 'Hold to delete', empty: 'Nothing to delete', done: 'Deleted' },
+} as const
+
 export function workspaceStatus(
   camera: CameraState,
   tracker: TrackerState,
   handCount: number,
   pen: PenStatus = NO_PEN,
+  mode: WorkspaceMode = 'draw',
 ): WorkspaceStatus {
   switch (camera.phase) {
     case 'checking':
@@ -48,6 +56,7 @@ export function workspaceStatus(
   if (tracker.phase === 'error') return { tone: 'bad', icon: 'alert', text: 'Hand tracking stopped' }
   switch (pen.mode) {
     case 'draw':
+      if (mode === 'write') return { tone: 'draw', icon: 'write', text: 'Writing' }
       return pen.tool === 'eraser'
         ? { tone: 'draw', icon: 'erase', text: 'Erasing' }
         : { tone: 'draw', icon: 'draw', text: 'Drawing' }
@@ -55,10 +64,11 @@ export function workspaceStatus(
       return { tone: 'select', icon: 'select', text: 'Select' }
     case 'pause':
       return { tone: 'pause', icon: 'pause', text: 'Paused' }
-    case 'command':
-      if (pen.step === 'empty') return { tone: 'command', icon: 'fist', text: 'Nothing to clear' }
-      if (pen.step === 'done') return { tone: 'command', icon: 'fist', text: 'Cleared' }
-      return { tone: 'command', icon: 'fist', text: 'Hold to clear' }
+    case 'command': {
+      // In Write mode the fist deletes the last letter instead of clearing.
+      const words = mode === 'write' ? COMMAND_WORDS.write : COMMAND_WORDS.draw
+      return { tone: 'command', icon: 'fist', text: words[pen.step] }
+    }
     case 'none':
       break
   }

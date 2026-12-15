@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commandConfig, dwellConfig, gestureConfig } from '../config/drawair.config.ts'
-import type { InkDocument, Stroke } from '../drawing/document.ts'
+import { type InkDocument, isBlank, type Stroke } from '../drawing/document.ts'
 import { type SampleHand, sampleHands } from '../gestures/sampleHands.ts'
 import type { HandSide } from '../vision/handedness.ts'
 import type { TrackedHand } from '../vision/hands.ts'
@@ -36,15 +36,34 @@ function setup() {
   const statuses: PenStatus[] = []
   const presses: string[] = []
   const highlights: Array<string | null> = []
-  const state = { target: null as string | null, clears: 0, penHand: 'Right' as HandSide }
+  const state = {
+    target: null as string | null,
+    clears: 0,
+    penHand: 'Right' as HandSide,
+    fistHoldMs: commandConfig.fistHoldMs as number,
+    /** Something other than the drawing that the fist can remove, as typed text in Air Writing. */
+    extra: false,
+  }
   const deps: AirControllerDeps<string> = {
-    settings: () => ({ penHand: state.penHand, tool: 'brush', color: '#22D3EE', sizeShare: 0.012 }),
+    settings: () => ({
+      penHand: state.penHand,
+      tool: 'brush',
+      color: '#22D3EE',
+      sizeShare: 0.012,
+      fistHoldMs: state.fistHoldMs,
+    }),
     document: () => doc,
     commitStroke: (stroke, artboard) => {
       committed.push(stroke)
       doc = { artboard: doc.artboard ?? artboard, strokes: [...doc.strokes, stroke] }
     },
-    clearCanvas: () => {
+    canClear: () => state.extra || !isBlank(doc),
+    clear: () => {
+      if (state.extra) {
+        state.extra = false
+        state.clears++
+        return true
+      }
       if (doc.strokes.length === 0) return false
       doc = { artboard: null, strokes: [] }
       state.clears++
@@ -207,6 +226,29 @@ describe('AirController fist', () => {
     expect(t.state.clears).toBe(0)
     expect(t.statuses.at(-1)).toEqual({ mode: 'command', step: 'empty' })
     expect(out.pen?.fist).toBeNull()
+  })
+
+  it('takes its hold time from the settings', () => {
+    const t = setup()
+    t.state.fistHoldMs = 300
+    t.sweep(sampleHands.pointingUp, 0.3, 0.5, 15)
+    t.step([place(sampleHands.fist, 0.5, 0.5)], SETTLE + Math.ceil(300 / FRAME_MS) + 1)
+    expect(t.state.clears).toBe(1)
+  })
+
+  it('asks the page whether there is anything to remove, not only the drawing', () => {
+    const t = setup()
+    t.state.extra = true
+    const ring = t.step([place(sampleHands.fist, 0.5, 0.5)], 15).pen?.fist
+    expect(ring?.progress).toBeGreaterThan(0)
+    t.step([place(sampleHands.fist, 0.5, 0.5)], holdFrames)
+    expect(t.state.clears).toBe(1)
+    expect(t.statuses.at(-1)).toEqual({ mode: 'command', step: 'done' })
+    // A new fist finds nothing left.
+    t.step([place(sampleHands.openRight, 0.5, 0.5)], SETTLE)
+    t.step([place(sampleHands.fist, 0.5, 0.5)], holdFrames)
+    expect(t.state.clears).toBe(1)
+    expect(t.statuses.at(-1)).toEqual({ mode: 'command', step: 'empty' })
   })
 
   it('does not treat a thumbs-up as a fist', () => {

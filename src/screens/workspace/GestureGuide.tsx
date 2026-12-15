@@ -1,31 +1,39 @@
+import { X } from 'lucide-react'
+import { HandGlyph } from '../../components/HandGlyph.tsx'
+import { GESTURE_HELP } from '../../gestures/gestureHelp.ts'
 import { POSE_GLYPHS } from '../../gestures/poseGlyphs.ts'
-import { HAND_CONNECTIONS, Landmark } from '../../vision/landmarks.ts'
+import { DWELL_ATTRIBUTE } from '../../interaction/useAirDrawing.ts'
+import type { WorkspaceMode } from '../../state/settingsStore.ts'
 
-type GuideMode = keyof typeof POSE_GLYPHS
+interface Props {
+  mode: WorkspaceMode
+  onClose: () => void
+}
 
-const gestures: ReadonlyArray<{ mode: GuideMode; action: string; how: string; tips: readonly number[] }> = [
-  { mode: 'draw', action: 'Draw', how: 'Index finger up', tips: [Landmark.INDEX_TIP] },
-  {
-    mode: 'select',
-    action: 'Point and press',
-    how: 'Two fingers up. Hold still on a button to press it',
-    tips: [Landmark.INDEX_TIP],
-  },
-  { mode: 'pause', action: 'Pause', how: 'Open hand', tips: [] },
-  { mode: 'command', action: 'Clear', how: 'Hold a fist until the ring fills', tips: [] },
-]
-
-/** How to use DrawAir, shown while no hand is in view. */
-export function GestureGuide() {
+/** How to use the current mode. Shown when no hand has been in view for a moment, and on request. */
+export function GestureGuide({ mode, onClose }: Props) {
+  const help = GESTURE_HELP[mode]
   return (
-    <section className="guide glass" aria-labelledby="guide-title">
-      <h2 id="guide-title" className="guide__title">
-        Raise your hand, about an arm’s length from the camera
-      </h2>
+    <section id="gesture-guide" className="guide glass" aria-labelledby="guide-title">
+      <div className="guide__head">
+        <h2 id="guide-title" className="guide__title">
+          {help.title}
+        </h2>
+        <button
+          type="button"
+          className="icon-btn guide__close"
+          {...{ [DWELL_ATTRIBUTE]: '' }}
+          aria-label="Close help"
+          title="Close. The Help button brings it back."
+          onClick={onClose}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
       <ul className="guide__list">
-        {gestures.map((g) => (
-          <li key={g.mode} className={`guide__item guide__item--${g.mode}`}>
-            <HandGlyph points={POSE_GLYPHS[g.mode]} tips={g.tips} />
+        {help.gestures.map((g) => (
+          <li key={g.pose} className={`guide__item mode--${g.pose}`}>
+            <HandGlyph points={POSE_GLYPHS[g.pose]} tips={g.tips} />
             <p>
               <strong>{g.action}</strong>
               <span>{g.how}</span>
@@ -34,22 +42,5 @@ export function GestureGuide() {
         ))}
       </ul>
     </section>
-  )
-}
-
-function HandGlyph({ points, tips }: { points: ReadonlyArray<readonly [number, number]>; tips: readonly number[] }) {
-  const bones = HAND_CONNECTIONS.map(([a, b]) => `M${points[a][0]} ${points[a][1]}L${points[b][0]} ${points[b][1]}`).join(
-    '',
-  )
-  return (
-    <svg className="glyph" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-      <path className="glyph__bones" d={bones} />
-      {points.map(([x, y], i) =>
-        tips.includes(i) ? null : <circle key={i} className="glyph__joint" cx={x} cy={y} r={2.8} />,
-      )}
-      {tips.map((i) => (
-        <circle key={`tip${i}`} className="glyph__tip" cx={points[i][0]} cy={points[i][1]} r={6} />
-      ))}
-    </svg>
   )
 }

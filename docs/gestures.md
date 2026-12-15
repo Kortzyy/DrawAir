@@ -1,6 +1,6 @@
 # Gestures
 
-How DrawAir reads your hand and turns it into drawing, in plain words. Every number below lives in
+How DrawAir reads your hand and turns it into drawing and writing, in plain words. Every number below lives in
 [`src/config/drawair.config.ts`](../src/config/drawair.config.ts), next to a comment that says what it does, so
 behaviour can be tuned in one place.
 
@@ -14,6 +14,9 @@ behaviour can be tuned in one place.
 | **Clear** | Closed fist, thumb resting on your fingers | Hold it for 1.2 s (`commandConfig.fistHoldMs`) while a red ring fills, and the canvas clears. An Undo button then shows for 6 s (`commandConfig.undoToastMs`). |
 
 Taking your hand out of view ends the line you were drawing.
+
+In **Air Writing** the same four poses write instead of draw: Draw writes a line of a letter, Pause lifts the pen
+between a letter's lines, and the fist deletes instead of clearing (see [Air Writing](#air-writing) below).
 
 Only your **drawing hand** makes gestures. It is your right hand unless you switch it in the top bar, and the choice is
 remembered. The other hand is drawn faded and does nothing. When only one hand is in view, it is the drawing hand
@@ -91,14 +94,55 @@ makes small buttons easier to hit. Sliding across buttons, such as the colour sw
   the same way, as a line that removes ink, so undo and redo work one line at a time, eraser lines included.
 - Undo keeps the last 100 steps (`inkConfig.maxUndo`). Clearing the canvas is one step, so Undo brings everything back.
 
+## Where the tools are
+
+The drawing tools, and the writing tools in Air Writing, sit on the side of the screen where your drawing hand appears:
+on the right for a right hand in the mirrored view, on the left for a left hand. Your hand reaches them without
+crossing your body or leaving the camera's view. On narrow screens they move to a bar along the bottom.
+
+## Air Writing
+
+Switch to **Write** in the top bar, or press W. Air Writing types one character at a time.
+
+1. **Choose what to write** in the tools: ABC for capital letters, abc for small letters, or 123 for digits. The choice
+   narrows the guesses, so a written 0 becomes the letter O under ABC and the digit 0 under 123, and it sets the case.
+2. **Write one character** in the box in the middle, with your index finger up. Between its lines, open your hand to
+   lift the pen and move to where the next line starts. Letters like A, E or 4 take several lines.
+3. **Pause.** When the pen has stayed up for 1 s (`writingConfig.letterPauseMs`), a bar along the bottom of the box has
+   filled and the character is read. It appears in the text bar along the bottom of the screen, and its lines
+   disappear, ready for the next one. Starting a new line before the bar is full adds it to the same character.
+4. **Fix a misread character.** The model's three best guesses (`writingConfig.guesses`) for the last character show
+   under the box, with how sure it is of each. The first one was typed; press another to swap it in.
+5. **Space, Delete, Copy and Clear** are in the tools. Holding a fist for 0.7 s (`writingConfig.deleteHoldMs`) deletes
+   the last character, or the lines of a character you have not finished. Clear asks for nothing but shows Undo for
+   6 s.
+
+Writing lines are 1.6 % of the picture's height wide (`writingConfig.lineShare`). A character smaller than 4 % of the
+picture's height (`writingConfig.minLetterShare`) is taken for a twitch of the finger and is not typed; a message says
+to write it bigger.
+
+### How a character is read
+
+The character's lines are drawn white on black into a 28 × 28 picture, the way the model learned to see characters:
+the longer side of the lines fills 20 pixels, centred, drawn 3.6 pixels wide (`writingConfig.modelLineWidth`). DrawAir's
+own model then scores all 36 characters, 0 to 9 and A to Z, and the guesses come from the chosen set. The model runs in
+your browser with MediaPipe's Image Classifier, the same runtime as the hand tracking. [`ml/README.md`](../ml/README.md)
+explains how it was trained and how accurate it is.
+
+Capital and small letters are one class for the model (A and a are both "A"), because many letters look the same in
+both cases. The ABC and abc buttons decide the case that is typed.
+
 ## Keyboard
 
 The keyboard works alongside your hands.
 
 | Key | Action |
 | --- | --- |
-| B | Brush |
-| E | Eraser |
-| Ctrl+Z (⌘Z on a Mac) | Undo |
-| Ctrl+Shift+Z or Ctrl+Y (⇧⌘Z on a Mac) | Redo |
-| Esc | Close the colour or size list |
+| W | Switch between Draw and Write |
+| B | Brush (Draw) |
+| E | Eraser (Draw) |
+| Ctrl+Z (⌘Z on a Mac) | Undo (Draw) |
+| Ctrl+Shift+Z or Ctrl+Y (⇧⌘Z on a Mac) | Redo (Draw) |
+| Space | Space (Write) |
+| Backspace | Delete the last character (Write) |
+| Esc | Close the colour or size list, or the help |

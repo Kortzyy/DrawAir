@@ -1,0 +1,44 @@
+/* A hand pose in a ring of its mode's color. Set --mode on a parent. */
+.glyph {
+  width: 60px;
+  height: 60px;
+  padding: 6px;
+  border: 1.5px solid var(--mode, var(--color-border));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.glyph__bones {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph__joint {
+  fill: #fff;
+}
+
+.glyph__tip {
+  fill: var(--mode, var(--color-draw));
+  stroke: var(--color-bg);
+  stroke-width: 1.5;
+}
+
+/* Each pose's color, also used for the words beside it */
+.mode--draw {
+  --mode: var(--color-draw);
+}
+
+.mode--select {
+  --mode: var(--color-select);
+}
+
+.mode--pause {
+  --mode: var(--color-pause);
+}
+
+.mode--command {
+  --mode: var(--color-command);
+}

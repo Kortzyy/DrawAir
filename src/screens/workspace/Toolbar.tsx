@@ -16,9 +16,11 @@ const DOT_PX: Record<BrushSize, number> = { S: 6, M: 11, L: 18 }
 interface Props {
   flyout: Flyout
   onFlyout: (flyout: Flyout) => void
+  /** The side of the screen the drawing hand is on, so the tools are in easy reach. */
+  side: 'left' | 'right'
 }
 
-export function Toolbar({ flyout, onFlyout }: Props) {
+export function Toolbar({ flyout, onFlyout, side }: Props) {
   const tool = useInk((s) => s.tool)
   const setTool = useInk((s) => s.setTool)
   const canUndo = useInk((s) => s.history.past.length > 0)
@@ -46,7 +48,7 @@ export function Toolbar({ flyout, onFlyout }: Props) {
   }, [flyout, onFlyout])
 
   return (
-    <div ref={toolbarRef} className="toolbar glass" role="group" aria-label="Drawing tools">
+    <div ref={toolbarRef} className={`toolbar toolbar--${side} glass`} role="group" aria-label="Drawing tools">
       <ToolButton label="Brush" shortcut="B" pressed={tool === 'brush'} onClick={() => setTool('brush')}>
         <Brush size={22} aria-hidden="true" />
       </ToolButton>
@@ -142,7 +144,7 @@ function SizeDot({ size }: { size: BrushSize }) {
   return <span className="size-dot" style={{ '--dot': `${DOT_PX[size]}px` } as CSSProperties} aria-hidden="true" />
 }
 
-interface ToolButtonProps {
+export interface ToolButtonProps {
   label: string
   /** Shown next to the label, e.g. "Ctrl+Z". */
   shortcut?: string
@@ -157,7 +159,18 @@ interface ToolButtonProps {
   children: ReactNode
 }
 
-function ToolButton({ label, shortcut, keys, pressed, expanded, disabled, danger, onClick, children }: ToolButtonProps) {
+/** A square button with an icon and a tooltip; also pressed by pointing at it. */
+export function ToolButton({
+  label,
+  shortcut,
+  keys,
+  pressed,
+  expanded,
+  disabled,
+  danger,
+  onClick,
+  children,
+}: ToolButtonProps) {
   return (
     <button
       type="button"
