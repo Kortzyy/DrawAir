@@ -1,5 +1,5 @@
 import { PenLine, Pencil } from 'lucide-react'
-import { DWELL_ATTRIBUTE } from '../../interaction/useAirDrawing.ts'
+import { DWELL_ATTRIBUTE } from '../../interaction/dwellAttribute.ts'
 import { useSettings, type WorkspaceMode } from '../../state/settingsStore.ts'
 
 const MODES: ReadonlyArray<{ id: WorkspaceMode; label: string; hint: string; Icon: typeof Pencil }> = [

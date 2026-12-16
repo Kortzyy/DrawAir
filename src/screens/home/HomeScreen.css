@@ -23,6 +23,12 @@
   padding-block: var(--space-6);
 }
 
+.home__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -539,5 +545,20 @@
 
   .write-preview__text {
     font-size: var(--text-lg);
+  }
+}
+
+@media (max-width: 560px) {
+  .home__nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .home__nav .btn {
+    padding: 0 var(--space-3);
   }
 }

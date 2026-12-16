@@ -5,6 +5,7 @@ import { TrackingMeter } from './trackingMeter.ts'
 const frame = (overrides: Partial<FrameTiming>): FrameTiming => ({
   startedAt: 0,
   detectMs: 10,
+  boostMs: null,
   captureTime: null,
   presentedFrames: null,
   ...overrides,
@@ -13,7 +14,13 @@ const frame = (overrides: Partial<FrameTiming>): FrameTiming => ({
 describe('TrackingMeter', () => {
   it('reports nothing before any frame', () => {
     const meter = new TrackingMeter()
-    expect(meter.snapshot(0)).toEqual({ trackingFps: null, cameraFps: null, detectMs: null, latencyMs: null })
+    expect(meter.snapshot(0)).toEqual({
+      trackingFps: null,
+      cameraFps: null,
+      detectMs: null,
+      boostMs: null,
+      latencyMs: null,
+    })
   })
 
   it('measures tracking rate, camera rate, detection time and latency', () => {
@@ -38,6 +45,15 @@ describe('TrackingMeter', () => {
     meter.record(frame({}), 100)
     meter.record(frame({}), 133)
     expect(meter.snapshot(133).latencyMs).toBeNull()
+  })
+
+  it('averages the low-light boost time while it is on, and forgets it once it is off', () => {
+    const meter = new TrackingMeter()
+    meter.record(frame({ boostMs: 6 }), 100)
+    meter.record(frame({ boostMs: 8 }), 133)
+    expect(meter.snapshot(133).boostMs).toBeCloseTo(7, 5)
+    meter.record(frame({ boostMs: null }), 166)
+    expect(meter.snapshot(166).boostMs).toBeNull()
   })
 
   it('ignores latency readings that cannot be right', () => {

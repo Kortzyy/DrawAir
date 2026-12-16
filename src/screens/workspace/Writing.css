@@ -238,12 +238,6 @@
   color: var(--color-text);
 }
 
-.btn--sm {
-  min-height: 40px;
-  padding: 0 var(--space-3);
-  font-size: var(--text-sm);
-}
-
 .writing__text {
   max-height: calc(2 * 1.25em + 2 * var(--space-2) + 2px);
   overflow-y: auto;

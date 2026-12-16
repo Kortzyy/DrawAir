@@ -10,8 +10,11 @@ describe('parseRoute', () => {
     ['#/workspace/', 'workspace'],
     ['#/workspace?mode=write', 'workspace'],
     ['#/workspace/?mode=draw', 'workspace'],
+    ['#/gallery', 'gallery'],
+    ['#/gallery/', 'gallery'],
     ['#/?mode=write', 'home'],
     ['#/unknown', 'home'],
+    ['#/galleryx', 'home'],
   ] as const)('reads %j as %s', (hash, route) => {
     expect(parseRoute(hash)).toBe(route)
   })
@@ -19,6 +22,9 @@ describe('parseRoute', () => {
   it('round-trips with routeHref', () => {
     expect(parseRoute(routeHref('workspace'))).toBe('workspace')
     expect(parseRoute(routeHref('home'))).toBe('home')
+    expect(parseRoute(routeHref('gallery'))).toBe('gallery')
+    expect(routeHref('gallery')).toBe('#/gallery')
+    expect(routeHref('home')).toBe('#/')
     expect(parseRoute(routeHref('workspace', { mode: 'write' }))).toBe('workspace')
   })
 })

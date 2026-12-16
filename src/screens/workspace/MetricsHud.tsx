@@ -52,6 +52,12 @@ export function MetricsHud({ metrics, engine }: Props) {
             <dt>Detection</dt>
             <dd>{formatMs(metrics.detectMs)}</dd>
           </div>
+          {metrics.boostMs !== null && (
+            <div className="hud__item" title="Average time the low-light boost takes to brighten one frame">
+              <dt>Boost</dt>
+              <dd>{formatMs(metrics.boostMs)}</dd>
+            </div>
+          )}
           <div
             className="hud__item"
             title={

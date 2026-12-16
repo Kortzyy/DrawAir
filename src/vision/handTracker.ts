@@ -4,7 +4,7 @@
 // /mediapipe/<version>/ and /models/, so tracking never depends on another
 // server and keeps working offline once the files are cached.
 
-import { FilesetResolver, HandLandmarker, type HandLandmarkerResult } from '@mediapipe/tasks-vision'
+import { FilesetResolver, HandLandmarker, type HandLandmarkerResult, type ImageSource } from '@mediapipe/tasks-vision'
 import { trackingConfig } from '../config/drawair.config.ts'
 import { isSoftwareRenderer, webglRendererName } from './gpuInfo.ts'
 
@@ -14,8 +14,13 @@ export interface HandTracker {
   readonly delegate: Delegate
   /** Why the CPU is used when it was not asked for, in plain words; otherwise null. */
   readonly cpuReason: string | null
-  /** Detects hands in the current video frame. Timestamps must increase. */
-  detect(video: HTMLVideoElement, timestampMs: number): HandLandmarkerResult
+  /** Detects hands in a camera frame: the video itself, or a boosted copy. Timestamps must increase. */
+  detect(image: ImageSource, timestampMs: number): HandLandmarkerResult
+  /**
+   * Sets how sure MediaPipe must be to report a hand (Settings: sensitivity),
+   * for detection, presence and tracking alike.
+   */
+  setConfidence(confidence: number): Promise<void>
   close(): void
 }
 
@@ -47,9 +52,10 @@ async function createHandTracker(preference: Delegate | 'auto'): Promise<HandTra
       baseOptions: { modelAssetPath: HAND_MODEL_PATH, delegate },
       runningMode: 'VIDEO',
       numHands: trackingConfig.numHands,
-      minHandDetectionConfidence: trackingConfig.minHandDetectionConfidence,
-      minHandPresenceConfidence: trackingConfig.minHandPresenceConfidence,
-      minTrackingConfidence: trackingConfig.minTrackingConfidence,
+      // MediaPipe's default; useHandTracking applies the chosen sensitivity.
+      minHandDetectionConfidence: trackingConfig.confidence.medium,
+      minHandPresenceConfidence: trackingConfig.confidence.medium,
+      minTrackingConfidence: trackingConfig.confidence.medium,
     })
 
   let delegate: Delegate = preference === 'CPU' ? 'CPU' : 'GPU'
@@ -73,11 +79,18 @@ async function createHandTracker(preference: Delegate | 'auto'): Promise<HandTra
   return {
     delegate,
     cpuReason,
-    detect(video, timestampMs) {
+    detect(image, timestampMs) {
       // MediaPipe requires strictly increasing timestamps in video mode.
       const timestamp = Math.max(Math.round(timestampMs), lastTimestamp + 1)
       lastTimestamp = timestamp
-      return landmarker.detectForVideo(video, timestamp)
+      return landmarker.detectForVideo(image, timestamp)
+    },
+    setConfidence(confidence) {
+      return landmarker.setOptions({
+        minHandDetectionConfidence: confidence,
+        minHandPresenceConfidence: confidence,
+        minTrackingConfidence: confidence,
+      })
     },
     close() {
       landmarker.close()

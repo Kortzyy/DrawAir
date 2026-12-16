@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandConfig, dwellConfig, gestureConfig } from '../config/drawair.config.ts'
+import { commandConfig, dwellConfig, gestureConfig, smoothingConfig } from '../config/drawair.config.ts'
 import { type InkDocument, isBlank, type Stroke } from '../drawing/document.ts'
 import { type SampleHand, sampleHands } from '../gestures/sampleHands.ts'
 import type { HandSide } from '../vision/handedness.ts'
@@ -40,7 +40,8 @@ function setup() {
     target: null as string | null,
     clears: 0,
     penHand: 'Right' as HandSide,
-    fistHoldMs: commandConfig.fistHoldMs as number,
+    fistHoldMs: commandConfig.fistHoldMs.clear as number,
+    pressMs: dwellConfig.pressMs.medium as number,
     /** Something other than the drawing that the fist can remove, as typed text in Air Writing. */
     extra: false,
   }
@@ -51,6 +52,8 @@ function setup() {
       color: '#22D3EE',
       sizeShare: 0.012,
       fistHoldMs: state.fistHoldMs,
+      smoothing: smoothingConfig.medium,
+      pressMs: state.pressMs,
     }),
     document: () => doc,
     commitStroke: (stroke, artboard) => {
@@ -172,12 +175,24 @@ describe('AirController pointer', () => {
     expect(fill).toBeGreaterThan(0)
     expect(fill).toBeLessThan(1)
     expect(t.presses).toEqual([])
-    t.step([place(sampleHands.victory, 0.5, 0.5)], Math.ceil(dwellConfig.pressMs / FRAME_MS))
+    t.step([place(sampleHands.victory, 0.5, 0.5)], Math.ceil(dwellConfig.pressMs.medium / FRAME_MS))
     expect(t.presses).toEqual(['undo'])
     // Staying on the button does not press it again.
     t.step([place(sampleHands.victory, 0.5, 0.5)], 40)
     expect(t.presses).toEqual(['undo'])
     expect(t.committed).toHaveLength(0)
+  })
+
+  it('takes its press time from the settings, even during a press', () => {
+    const t = setup()
+    t.state.target = 'undo'
+    t.state.pressMs = dwellConfig.pressMs.long
+    t.step([place(sampleHands.victory, 0.5, 0.5)], SETTLE + Math.ceil(dwellConfig.pressMs.short / FRAME_MS) + 1)
+    expect(t.presses).toEqual([])
+    // The press time is changed to short: the time already spent on the button counts.
+    t.state.pressMs = dwellConfig.pressMs.short
+    t.step([place(sampleHands.victory, 0.5, 0.5)], 1)
+    expect(t.presses).toEqual(['undo'])
   })
 
   it('clears the highlight when the pointer pose ends', () => {
@@ -190,7 +205,7 @@ describe('AirController pointer', () => {
 })
 
 describe('AirController fist', () => {
-  const holdFrames = SETTLE + Math.ceil(commandConfig.fistHoldMs / FRAME_MS) + 1
+  const holdFrames = SETTLE + Math.ceil(commandConfig.fistHoldMs.clear / FRAME_MS) + 1
 
   it('clears the canvas after the fist is held, once', () => {
     const t = setup()

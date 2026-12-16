@@ -77,7 +77,9 @@ export class InkRenderer {
     const ctx = this.ctx
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
-    if (this.doc.strokes.length > 0) ctx.drawImage(this.finished, 0, 0)
+    if (this.doc.strokes.length > 0 && this.finished.width > 0 && this.finished.height > 0) {
+      ctx.drawImage(this.finished, 0, 0)
+    }
     if (this.active) {
       ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0)
       const { stroke, artboard } = this.active
@@ -87,6 +89,8 @@ export class InkRenderer {
 
   private resize(): void {
     const rect = this.canvas.getBoundingClientRect()
+    // A canvas leaving the page has no size; there is nothing to show then.
+    if (rect.width === 0 || rect.height === 0) return
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, overlayConfig.maxPixelRatio)
     this.view = { width: rect.width, height: rect.height }
     const width = Math.round(rect.width * this.pixelRatio)

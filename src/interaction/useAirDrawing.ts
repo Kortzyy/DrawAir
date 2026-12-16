@@ -4,26 +4,26 @@
 //
 // In Draw mode, lines go into the drawing. In Write mode they make up the
 // letter being written: once the pen has stayed up for a moment, the letter
-// is read and typed, and its lines disappear.
+// is read and typed, and its lines disappear. During the hand tutorial they
+// are practice lines, kept apart from the drawing.
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { commandConfig, dwellConfig, writingConfig } from '../config/drawair.config.ts'
+import { commandConfig, dwellConfig, smoothingConfig, writingConfig } from '../config/drawair.config.ts'
 import { type InkDocument, isBlank, type Stroke } from '../drawing/document.ts'
 import { InkRenderer } from '../drawing/InkRenderer.ts'
-import { useInk } from '../drawing/inkStore.ts'
+import { hasUnsavedChanges, useInk } from '../drawing/inkStore.ts'
+import { saveDrawingAndTell } from '../gallery/drawingFile.ts'
 import type { Size } from '../mapping/viewMapping.ts'
 import { sizeShare, useSettings, type WorkspaceMode } from '../state/settingsStore.ts'
+import { useTutorial } from '../tutorial/tutorialStore.ts'
 import type { FrameHandler } from '../vision/useHandTracking.ts'
 import { LetterTimer } from '../writing/letterTimer.ts'
 import { readLetter } from '../writing/readLetter.ts'
 import type { LetterReader } from '../writing/recognizer.ts'
 import { useWriting } from '../writing/writingStore.ts'
 import { AirController, type PenSettings, type PenStatus } from './airController.ts'
+import { DWELL_ATTRIBUTE, POINTED_CLASS } from './dwellAttribute.ts'
 
-/** Buttons that can be pressed by holding the pointer on them carry this attribute. */
-export const DWELL_ATTRIBUTE = 'data-dwell'
-/** Class added to the button under the pointer, for its hover look. */
-export const POINTED_CLASS = 'is-pointed'
 
 interface Options {
   inkCanvasRef: RefObject<HTMLCanvasElement | null>
@@ -49,26 +49,60 @@ interface InkTarget {
   canClear(): boolean
 }
 
+/** The settings every mode shares: the drawing hand, smoothing and the press time. */
+function handSettings(): Pick<PenSettings, 'penHand' | 'smoothing' | 'pressMs'> {
+  const s = useSettings.getState()
+  return { penHand: s.penHand, smoothing: smoothingConfig[s.smoothing], pressMs: dwellConfig.pressMs[s.pressTime] }
+}
+
 const drawingTarget: InkTarget = {
   settings: () => {
     const s = useSettings.getState()
+    const action = s.fistAction === 'none' ? 'clear' : s.fistAction
     return {
-      penHand: s.penHand,
+      ...handSettings(),
       tool: useInk.getState().tool,
       color: s.inkColor,
       sizeShare: sizeShare(s.brushSize),
-      fistHoldMs: commandConfig.fistHoldMs,
+      fistHoldMs: commandConfig.fistHoldMs[action],
     }
   },
   document: () => useInk.getState().history.present,
   commitStroke: (stroke, artboard) => useInk.getState().commitStroke(stroke, artboard),
-  clear: () => useInk.getState().clear(),
-  canClear: () => !isBlank(useInk.getState().history.present),
+  // The fist's command is chosen in Settings.
+  clear: () => {
+    const ink = useInk.getState()
+    switch (useSettings.getState().fistAction) {
+      case 'clear':
+        return ink.clear()
+      case 'undo':
+        return ink.undo()
+      case 'save':
+        if (!hasUnsavedChanges(ink)) return false
+        void saveDrawingAndTell()
+        return true
+      case 'none':
+        return false
+    }
+  },
+  canClear: () => {
+    const ink = useInk.getState()
+    switch (useSettings.getState().fistAction) {
+      case 'clear':
+        return !isBlank(ink.history.present)
+      case 'undo':
+        return ink.history.past.length > 0
+      case 'save':
+        return hasUnsavedChanges(ink)
+      case 'none':
+        return false
+    }
+  },
 }
 
 const writingTarget: InkTarget = {
   settings: () => ({
-    penHand: useSettings.getState().penHand,
+    ...handSettings(),
     tool: 'brush',
     color: writingConfig.inkColor,
     sizeShare: writingConfig.lineShare,
@@ -80,12 +114,22 @@ const writingTarget: InkTarget = {
   canClear: () => useWriting.getState().canDelete(),
 }
 
+/** During the tutorial: practice lines, which the fist clears. */
+const tutorialTarget: InkTarget = {
+  settings: () => ({ ...drawingTarget.settings(), tool: 'brush', fistHoldMs: commandConfig.fistHoldMs.clear }),
+  document: () => useTutorial.getState().lines,
+  commitStroke: (stroke, artboard) => useTutorial.getState().addLine(stroke, artboard),
+  clear: () => useTutorial.getState().clearLines(),
+  // The fist step works even after the practice lines are gone.
+  canClear: () => true,
+}
+
 export function useAirDrawing({ inkCanvasRef, active, mode, readerRef, onStatus }: Options): AirDrawing {
   const [status, setStatus] = useState<PenStatus>({ mode: 'none' })
   const controllerRef = useRef<AirController<HTMLElement> | null>(null)
   const inkRef = useRef<InkRenderer | null>(null)
   const modeRef = useRef(mode)
-  const timerRef = useRef(new LetterTimer(writingConfig.letterPauseMs))
+  const timerRef = useRef(new LetterTimer(writingConfig.letterPauseMs.medium))
   const showDocumentRef = useRef<(() => void) | null>(null)
   const onStatusRef = useRef(onStatus)
   useEffect(() => {
@@ -96,10 +140,13 @@ export function useAirDrawing({ inkCanvasRef, active, mode, readerRef, onStatus 
     const canvas = inkCanvasRef.current
     if (!canvas) return
     const ink = new InkRenderer(canvas)
-    const target = () => (modeRef.current === 'write' ? writingTarget : drawingTarget)
-    // Draw mode shows the drawing; Write mode only the letter being written.
-    const showDocument = () =>
-      ink.setDocument(modeRef.current === 'write' ? useWriting.getState().letter : useInk.getState().history.present)
+    const target = () => {
+      if (useTutorial.getState().active) return tutorialTarget
+      return modeRef.current === 'write' ? writingTarget : drawingTarget
+    }
+    // Draw mode shows the drawing; Write mode only the letter being written;
+    // the tutorial only its practice lines.
+    const showDocument = () => ink.setDocument(target().document())
     showDocument()
     const unsubscribeInk = useInk.subscribe(showDocument)
     const unsubscribeWriting = useWriting.subscribe(showDocument)
@@ -129,6 +176,12 @@ export function useAirDrawing({ inkCanvasRef, active, mode, readerRef, onStatus 
     controllerRef.current = controller
     inkRef.current = ink
     showDocumentRef.current = showDocument
+    // Starting or ending the tutorial: a line in progress belongs to neither
+    // drawing, so it is dropped. Then the other drawing shows.
+    const unsubscribeTutorial = useTutorial.subscribe((state, before) => {
+      if (state.active !== before.active) controller.cancel()
+      showDocument()
+    })
 
     return () => {
       controller.release()
@@ -138,6 +191,7 @@ export function useAirDrawing({ inkCanvasRef, active, mode, readerRef, onStatus 
       pointed?.classList.remove(POINTED_CLASS)
       unsubscribeInk()
       unsubscribeWriting()
+      unsubscribeTutorial()
       ink.dispose()
     }
   }, [inkCanvasRef])
@@ -164,8 +218,10 @@ export function useAirDrawing({ inkCanvasRef, active, mode, readerRef, onStatus 
       if (!controller) return null
       const out = controller.update({ hands, ...frame })
       inkRef.current?.setActive(out.activeStroke, out.artboard)
-      if (modeRef.current === 'write') {
-        readLetterWhenDone(timerRef.current, readerRef.current, out.activeStroke !== null, frame.now)
+      if (modeRef.current === 'write' && !useTutorial.getState().active) {
+        const timer = timerRef.current
+        timer.setPauseMs(writingConfig.letterPauseMs[useSettings.getState().letterPause])
+        readLetterWhenDone(timer, readerRef.current, out.activeStroke !== null, frame.now)
       }
       return out.pen
     },

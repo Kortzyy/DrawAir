@@ -1,6 +1,6 @@
 // Air Writing's state: the letter being written, the text typed so far and
-// the guesses for the last character. Kept in memory for this visit, like the
-// drawing.
+// the guesses for the last character. src/storage/autosave.ts keeps the text
+// in this browser's storage, so a reload loses nothing.
 
 import { create } from 'zustand'
 import { EMPTY_DOCUMENT, type InkDocument, type Stroke } from '../drawing/document.ts'
@@ -49,6 +49,8 @@ interface WritingState {
   clearText: () => boolean
   undoClear: () => void
   notify: (text: string) => void
+  /** Brings back the text from the last visit, unless typing has started since. */
+  restoreText: (text: string) => void
 }
 
 export const useWriting = create<WritingState>()((set, get) => ({
@@ -117,4 +119,7 @@ export const useWriting = create<WritingState>()((set, get) => ({
     set({ text: cleared + text, cleared: null, last: text.length > 0 ? last : null })
   },
   notify: (text) => set(({ notice }) => ({ notice: { text, id: (notice?.id ?? 0) + 1 } })),
+  restoreText: (text) => {
+    if (get().text === '' && get().typedCount === 0) set({ text })
+  },
 }))

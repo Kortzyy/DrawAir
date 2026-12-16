@@ -3,7 +3,7 @@
 
 import type { CameraState } from '../../camera/useCamera.ts'
 import type { PenStatus } from '../../interaction/airController.ts'
-import type { WorkspaceMode } from '../../state/settingsStore.ts'
+import type { FistAction, WorkspaceMode } from '../../state/settingsStore.ts'
 import type { TrackerState } from '../../vision/useHandTracking.ts'
 
 export type StatusTone = 'neutral' | 'busy' | 'good' | 'warn' | 'bad' | 'draw' | 'select' | 'pause' | 'command'
@@ -29,7 +29,10 @@ export interface WorkspaceStatus {
 const NO_PEN: PenStatus = { mode: 'none' }
 
 const COMMAND_WORDS = {
-  draw: { hold: 'Hold to clear', empty: 'Nothing to clear', done: 'Cleared' },
+  clear: { hold: 'Hold to clear', empty: 'Nothing to clear', done: 'Cleared' },
+  undo: { hold: 'Hold to undo', empty: 'Nothing to undo', done: 'Undone' },
+  save: { hold: 'Hold to save', empty: 'Nothing new to save', done: 'Saving' },
+  none: { hold: 'Fist is off', empty: 'Fist is off', done: 'Fist is off' },
   write: { hold: 'Hold to delete', empty: 'Nothing to delete', done: 'Deleted' },
 } as const
 
@@ -39,6 +42,8 @@ export function workspaceStatus(
   handCount: number,
   pen: PenStatus = NO_PEN,
   mode: WorkspaceMode = 'draw',
+  /** What the fist does in Draw mode (Settings). */
+  fist: FistAction = 'clear',
 ): WorkspaceStatus {
   switch (camera.phase) {
     case 'checking':
@@ -65,8 +70,8 @@ export function workspaceStatus(
     case 'pause':
       return { tone: 'pause', icon: 'pause', text: 'Paused' }
     case 'command': {
-      // In Write mode the fist deletes the last letter instead of clearing.
-      const words = mode === 'write' ? COMMAND_WORDS.write : COMMAND_WORDS.draw
+      // In Write mode the fist deletes the last letter; in Draw mode it does what Settings say.
+      const words = COMMAND_WORDS[mode === 'write' ? 'write' : fist]
       return { tone: 'command', icon: 'fist', text: words[pen.step] }
     }
     case 'none':

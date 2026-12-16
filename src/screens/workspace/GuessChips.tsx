@@ -1,4 +1,4 @@
-import { DWELL_ATTRIBUTE } from '../../interaction/useAirDrawing.ts'
+import { DWELL_ATTRIBUTE } from '../../interaction/dwellAttribute.ts'
 import { typed } from '../../writing/charset.ts'
 import { useWriting } from '../../writing/writingStore.ts'
 

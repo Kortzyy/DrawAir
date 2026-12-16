@@ -1,5 +1,5 @@
-// Decides when a letter is finished: once the pen has stayed up for
-// writingConfig.letterPauseMs after the last line. A new line started before
+// Decides when a letter is finished: once the pen has stayed up for the
+// letter pause (writingConfig.letterPauseMs, chosen in Settings) after the last line. A new line started before
 // then belongs to the same letter, so letters like A, E or 4 can take several
 // lines.
 
@@ -11,7 +11,7 @@ export type LetterTimerState =
   | { phase: 'read' }
 
 export class LetterTimer {
-  private readonly pauseMs: number
+  private pauseMs: number
   private since: number | null = null
 
   constructor(pauseMs: number) {
@@ -22,6 +22,11 @@ export class LetterTimer {
    * @param penDown whether a line is being drawn right now
    * @param lines how many finished lines are waiting to be read
    */
+  /** Changes the pause, as when a setting changes. */
+  setPauseMs(pauseMs: number): void {
+    this.pauseMs = pauseMs
+  }
+
   update(now: number, penDown: boolean, lines: number): LetterTimerState {
     if (penDown || lines === 0) {
       this.since = null

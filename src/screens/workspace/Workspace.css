@@ -14,6 +14,7 @@
 }
 
 .stage__video,
+.stage__boost,
 .stage__ink,
 .stage__overlay {
   position: absolute;
@@ -40,8 +41,39 @@
 }
 
 /* Only the picture flips; hand tracking always reads the camera's own frames. */
-.stage--mirrored .stage__video {
+.stage--mirrored .stage__video,
+.stage--mirrored .stage__boost {
   transform: scaleX(-1);
+}
+
+/* With the low-light boost on, the brightened frames that hand tracking sees
+   are shown in place of the video. */
+.stage__boost {
+  display: none;
+  object-fit: cover;
+}
+
+.stage--boosted .stage__boost {
+  display: block;
+}
+
+.stage--boosted .stage__video {
+  visibility: hidden;
+}
+
+/* Camera picture hidden: a plain background, the same as in exported PNGs.
+   Hands are still tracked and drawn. */
+.stage--plain .stage__video,
+.stage--plain .stage__boost {
+  visibility: hidden;
+}
+
+.stage--dark {
+  background: #0a0e27;
+}
+
+.stage--white {
+  background: #fff;
 }
 
 /* Top bar */
@@ -81,74 +113,6 @@
 .topbar .toggle.glass[aria-expanded='true'] {
   border-color: rgba(34, 211, 238, 0.75);
   background: rgba(15, 60, 80, 0.72);
-}
-
-/* Two or three choices side by side: Draw | Write, ABC | abc | 123 */
-.segmented {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--radius-md);
-}
-
-.segmented__option {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-width: 40px;
-  min-height: 38px;
-  padding: 0 var(--space-4);
-  border: 1px solid transparent;
-  border-radius: calc(var(--radius-md) - 2px);
-  background: transparent;
-  color: var(--color-text-muted);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.segmented__option:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.segmented__option:active {
-  transform: scale(0.97);
-}
-
-.segmented__option[aria-pressed='true'] {
-  border-color: rgba(34, 211, 238, 0.7);
-  background: rgba(34, 211, 238, 0.18);
-  color: var(--color-text);
-}
-
-/* A square button with only an icon; its name is in aria-label. */
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: var(--target-min);
-  height: var(--target-min);
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.icon-btn:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
 }
 
 .status-pill {
@@ -214,33 +178,118 @@
   color: var(--color-command);
 }
 
-.flip-x {
-  transform: scaleX(-1);
-}
-
-.camera-picker {
-  display: inline-flex;
+/* Save, New and Export, in the top bar in Draw mode */
+.file-actions {
+  display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--target-min);
-  padding: 0 var(--space-2) 0 var(--space-3);
-  border-radius: var(--radius-md);
 }
 
-.camera-picker select {
-  min-height: 40px;
-  max-width: 14rem;
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  cursor: pointer;
+.file-actions .btn:disabled {
+  opacity: 0.45;
 }
 
-.camera-picker select option {
+.topbar .file-actions__save.btn--primary {
+  border-color: transparent;
+  background: var(--color-primary);
+}
+
+.topbar .file-actions__save.btn--primary:hover {
+  background: var(--color-primary-hover);
+}
+
+.menu-slot {
+  position: relative;
+}
+
+/* The export list. Opaque, for the same reason as the toolbar's lists, and
+   over messages and the tutorial, as it was just opened. */
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  min-width: 280px;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
   background: var(--color-bg);
-  color: var(--color-text);
+  box-shadow: var(--shadow-panel);
+  animation: fade-in var(--duration-base) var(--ease-out);
+}
+
+.menu__title {
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.menu__item:hover {
+  background: var(--color-surface-hover);
+}
+
+.menu__text {
+  display: grid;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.menu__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.menu__badge {
+  margin-left: var(--space-2);
+  padding: 1px var(--space-2);
+  border: 1px solid rgba(34, 211, 238, 0.6);
+  border-radius: var(--radius-pill);
+  color: var(--color-draw);
+  font-size: var(--text-xs);
+  vertical-align: 1px;
+}
+
+/* A small square of each PNG background. Transparent shows a checkerboard. */
+.bg-swatch {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.bg-swatch--transparent {
+  background: repeating-conic-gradient(#9aa3b5 0% 25%, #e5e7eb 0% 50%) 50% / 12px 12px;
+}
+
+.bg-swatch--white {
+  background: #fff;
+}
+
+.bg-swatch--dark {
+  background: #0a0e27;
 }
 
 /* Centered panels: camera permission, errors */
@@ -564,6 +613,12 @@ kbd {
   flex-shrink: 0;
 }
 
+.guide__foot {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+
 .guide__list {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -596,42 +651,30 @@ kbd {
   line-height: 1.35;
 }
 
-/* "Canvas cleared" with a way back */
-.toast {
-  position: absolute;
-  top: calc(max(var(--space-4), env(safe-area-inset-top)) + 64px);
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-5);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-panel);
-  font-weight: 600;
-  transform: translateX(-50%);
-  animation: fade-in var(--duration-base) var(--ease-out);
-}
-
-.toast__undo {
-  border-radius: var(--radius-pill);
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
 /* Along the bottom: the guide, the drawing tools on small screens, the
    performance numbers and the writing panel, stacked so none covers another.
    Clicks pass through its empty parts to the page. */
+/* Under the top bar: messages, then the hand tutorial or its offer. Buttons
+   up here are easy to point at, because the hand stays in the camera's view
+   below the fingertip. Near the bottom edge it would leave the picture. */
+.coach {
+  position: absolute;
+  z-index: 4;
+  /* The top bar's height, measured as it wraps (Workspace.tsx). */
+  top: var(--topbar-height, calc(max(var(--space-4), env(safe-area-inset-top)) + 76px));
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(760px, calc(100% - 2 * var(--space-4)));
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.coach .tutorial {
+  pointer-events: auto;
+}
+
 .dock {
   position: absolute;
   right: max(var(--space-4), env(safe-area-inset-right));
@@ -720,6 +763,29 @@ kbd {
   font-weight: 600;
 }
 
+/* Laptop screens: the top bar has more buttons than room for their names, so
+   all but Save show only their icons. Their names stay in their tooltips and
+   for screen readers. */
+@media (min-width: 721px) and (max-width: 1500px) {
+  .topbar .btn__label:not(.btn__label--keep) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .topbar .btn:not(:has(.btn__label--keep)) {
+    width: var(--target-min);
+    padding: 0;
+  }
+
+  .topbar .file-actions__save {
+    padding: 0 var(--space-4);
+  }
+}
+
 /* Narrow screens: the mode switch shows only icons, the status moves to a
    second row, and the drawing tools join the bottom dock as a bar. */
 @media (max-width: 720px) {
@@ -753,12 +819,14 @@ kbd {
     justify-content: center;
   }
 
-  .status-pill {
-    padding: 0 var(--space-3);
+  /* Room is short here. The camera picture switch is also in Settings, and
+     full screen matters little on a phone. */
+  .topbar .topbar__wide-only {
+    display: none;
   }
 
-  .camera-picker select {
-    max-width: 7rem;
+  .status-pill {
+    padding: 0 var(--space-3);
   }
 
   .hud--open {
@@ -863,7 +931,4 @@ kbd {
     padding: 4px;
   }
 
-  .toast {
-    top: calc(max(var(--space-4), env(safe-area-inset-top)) + 112px);
-  }
 }

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { writingConfig } from '../../config/drawair.config.ts'
+import { useSettings } from '../../state/settingsStore.ts'
 import type { ReaderState } from '../../writing/useLetterReader.ts'
 import { useWriting } from '../../writing/writingStore.ts'
 
@@ -12,6 +13,7 @@ export function WritingBox({ reader }: { reader: ReaderState }) {
   const lines = useWriting((s) => s.letter.strokes.length)
   const waiting = useWriting((s) => s.waiting)
   const typedCount = useWriting((s) => s.typedCount)
+  const pauseMs = writingConfig.letterPauseMs[useSettings((s) => s.letterPause)]
 
   let caption = 'Open your hand to lift the pen'
   if (reader.phase === 'error') caption = 'Letters can’t be read now'
@@ -23,7 +25,7 @@ export function WritingBox({ reader }: { reader: ReaderState }) {
   return (
     <div
       className={`writing-box${state}`}
-      style={{ '--pause': `${writingConfig.letterPauseMs}ms` } as CSSProperties}
+      style={{ '--pause': `${pauseMs}ms` } as CSSProperties}
       aria-hidden="true"
     >
       <span className="writing-box__corner writing-box__corner--tl" />

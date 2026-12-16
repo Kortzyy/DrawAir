@@ -49,6 +49,18 @@ describe('workspaceStatus', () => {
     expect(workspaceStatus(live, ready, 1, { mode: 'pause' }, 'write').text).toBe('Paused')
   })
 
+  it('names the fist’s job from Settings in Draw mode, but not in Write mode', () => {
+    const live = { phase: 'live' } as const
+    const fist = (step: 'hold' | 'empty' | 'done', action: 'undo' | 'save' | 'none', mode: 'draw' | 'write' = 'draw') =>
+      workspaceStatus(live, ready, 1, { mode: 'command', step }, mode, action).text
+    expect(fist('hold', 'undo')).toBe('Hold to undo')
+    expect(fist('empty', 'undo')).toBe('Nothing to undo')
+    expect(fist('done', 'save')).toBe('Saving')
+    expect(fist('empty', 'save')).toBe('Nothing new to save')
+    expect(fist('hold', 'none')).toBe('Fist is off')
+    expect(fist('hold', 'save', 'write')).toBe('Hold to delete')
+  })
+
   it('shows the pen mode as soon as it is known, even before the hand count settles', () => {
     expect(workspaceStatus({ phase: 'live' }, ready, 0, { mode: 'draw', tool: 'brush' }).text).toBe('Drawing')
   })

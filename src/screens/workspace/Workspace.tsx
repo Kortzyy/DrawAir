@@ -1,30 +1,54 @@
-import { ArrowLeft, ArrowLeftRight, CircleExclamationPoint, CircleQuestionMark, Hand, RefreshCw, Video } from 'lucide-react'
+import {
+  ArrowLeft,
+  CircleExclamationPoint,
+  CircleQuestionMark,
+  Images,
+  Maximize,
+  Minimize,
+  RefreshCw,
+  Settings,
+  Video,
+  VideoOff,
+} from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { routeHref, routeParam } from '../../app/routes.ts'
 import { useCamera } from '../../camera/useCamera.ts'
 import { overlayConfig } from '../../config/drawair.config.ts'
 import { useInk } from '../../drawing/inkStore.ts'
+import { saveDrawingAndTell } from '../../gallery/drawingFile.ts'
+import { useUnsavedGuard } from '../../gallery/useUnsavedGuard.tsx'
 import type { PenStatus } from '../../interaction/airController.ts'
-import { DWELL_ATTRIBUTE, useAirDrawing } from '../../interaction/useAirDrawing.ts'
+import { DWELL_ATTRIBUTE } from '../../interaction/dwellAttribute.ts'
+import { useAirDrawing } from '../../interaction/useAirDrawing.ts'
 import { isWorkspaceMode, useSettings } from '../../state/settingsStore.ts'
+import { Tutorial, TutorialOffer } from '../../tutorial/Tutorial.tsx'
+import { useTutorial } from '../../tutorial/tutorialStore.ts'
+import { DIALOG_ROOT_ID } from '../../ui/ConfirmDialog.tsx'
+import { ToastHost } from '../../ui/ToastHost.tsx'
+import { showToast } from '../../ui/toastStore.ts'
+import { useFullscreen } from '../../ui/useFullscreen.ts'
 import { useHandTracking } from '../../vision/useHandTracking.ts'
 import { finishLetter } from '../../writing/readLetter.ts'
 import { useLetterReader } from '../../writing/useLetterReader.ts'
 import { useWriting } from '../../writing/writingStore.ts'
 import { CameraPanel } from './CameraPanel.tsx'
+import { FileActions } from './FileActions.tsx'
 import { GestureGuide } from './GestureGuide.tsx'
 import { GuessChips } from './GuessChips.tsx'
 import { MetricsHud } from './MetricsHud.tsx'
 import { ModeSwitch } from './ModeSwitch.tsx'
+import { SettingsPanel } from './SettingsPanel.tsx'
 import { StatusPill } from './StatusPill.tsx'
 import { type Flyout, Toolbar } from './Toolbar.tsx'
-import { UndoToast } from './UndoToast.tsx'
 import { workspaceStatus } from './status.ts'
 import { WritingBox } from './WritingBox.tsx'
 import { WritingPanel } from './WritingPanel.tsx'
 import { WritingTools } from './WritingTools.tsx'
 import './Workspace.css'
 import './Writing.css'
+
+/** Top-bar buttons that can be pressed by pointing at them. */
+const pressable = { [DWELL_ATTRIBUTE]: '' }
 
 /**
  * The gesture guide shows by itself while no hand has been in view for a
@@ -35,28 +59,38 @@ type GuideState = 'auto' | 'open' | 'closed'
 
 export default function Workspace() {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const boostRef = useRef<HTMLCanvasElement>(null)
   const inkRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const workspaceRef = useRef<HTMLDivElement>(null)
+  const topbarRef = useRef<HTMLElement>(null)
+  const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const mirrored = useSettings((s) => s.mirrored)
-  const setMirrored = useSettings((s) => s.setMirrored)
   const penHand = useSettings((s) => s.penHand)
-  const setPenHand = useSettings((s) => s.setPenHand)
   const mode = useSettings((s) => s.mode)
   const setMode = useSettings((s) => s.setMode)
+  const cameraPicture = useSettings((s) => s.cameraPicture)
+  const setCameraPicture = useSettings((s) => s.setCameraPicture)
+  const plainBackground = useSettings((s) => s.plainBackground)
+  const fistAction = useSettings((s) => s.fistAction)
+  const lowLightBoost = useSettings((s) => s.lowLightBoost)
+  const tutorialSeen = useSettings((s) => s.tutorialSeen)
   const inkClears = useInk((s) => s.clears)
-  const undoInk = useInk((s) => s.undo)
   const textClears = useWriting((s) => s.clears)
-  const undoClearText = useWriting((s) => s.undoClear)
+  const tutorialActive = useTutorial((s) => s.active)
   const [flyout, setFlyout] = useState<Flyout>(null)
   const [guide, setGuide] = useState<GuideState>('auto')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const { guard, dialog } = useUnsavedGuard()
+  const fullscreen = useFullscreen()
 
   const writing = mode === 'write'
   const reader = useLetterReader(writing)
   const readerRef = reader.readerRef
   const camera = useCamera(videoRef)
   const live = camera.state.phase === 'live'
-  // Starting a line closes an open color or size list, and the help.
+  // Starting a line closes an open list, and the help.
   const onPenStatus = useCallback((pen: PenStatus) => {
     if (pen.mode !== 'draw') return
     setFlyout(null)
@@ -69,9 +103,19 @@ export default function Workspace() {
     readerRef: reader.readerRef,
     onStatus: onPenStatus,
   })
-  const tracking = useHandTracking({ videoRef, canvasRef: overlayRef, active: live, mirrored, onFrame: air.onFrame })
-  const status = workspaceStatus(camera.state, tracking.tracker, tracking.handCount, air.status, mode)
+  const tracking = useHandTracking({
+    videoRef,
+    canvasRef: overlayRef,
+    boostCanvasRef: boostRef,
+    active: live,
+    mirrored,
+    lowLight: lowLightBoost,
+    onFrame: air.onFrame,
+  })
+  const status = workspaceStatus(camera.state, tracking.tracker, tracking.handCount, air.status, mode, fistAction)
   const ready = live && tracking.tracker.phase === 'ready'
+  // Offered once, when hand tracking is first ready; not over open Settings.
+  const offerTutorial = ready && !tutorialSeen && !tutorialActive && !settingsOpen
   const handAway = ready && tracking.handCount === 0 && air.status.mode === 'none'
   const [handAwayLong, setHandAwayLong] = useState(false)
   useEffect(() => {
@@ -82,9 +126,12 @@ export default function Workspace() {
       setHandAwayLong(false)
     }
   }, [handAway])
-  const guideShown = guide === 'open' || (guide === 'auto' && handAway && handAwayLong)
+  const guideShown =
+    !tutorialActive &&
+    !offerTutorial &&
+    (guide === 'open' || (guide === 'auto' && !settingsOpen && handAway && handAwayLong))
   // The tools go on the side of the screen where the drawing hand appears,
-  // so it can reach them without crossing the body.
+  // so it can reach them without crossing the body. Settings open on the other side.
   const toolbarSide = (penHand === 'Right') === mirrored ? 'right' : 'left'
 
   useEffect(() => {
@@ -103,14 +150,72 @@ export default function Workspace() {
     if (window.location.hash !== href) window.history.replaceState(window.history.state, '', href)
   }, [mode])
 
+  // After each clear, a way back for a few seconds. Clears from before this
+  // screen opened are not announced again.
+  const announcedInkClears = useRef(inkClears)
+  useEffect(() => {
+    if (inkClears <= announcedInkClears.current) return
+    announcedInkClears.current = inkClears
+    showToast('Canvas cleared.', { action: { label: 'Undo', icon: 'undo', run: () => useInk.getState().undo() } })
+  }, [inkClears])
+  const announcedTextClears = useRef(textClears)
+  useEffect(() => {
+    if (textClears <= announcedTextClears.current) return
+    announcedTextClears.current = textClears
+    showToast('Text cleared.', { action: { label: 'Undo', icon: 'undo', run: () => useWriting.getState().undoClear() } })
+  }, [textClears])
+
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false)
+    settingsButtonRef.current?.focus()
+  }, [])
+
+  const startTutorial = useCallback(() => {
+    setSettingsOpen(false)
+    setFlyout(null)
+    setGuide('closed')
+    useTutorial.getState().start(useSettings.getState().mode)
+    useSettings.getState().setMode('draw')
+  }, [])
+  const finishTutorial = useCallback(() => {
+    const { returnTo } = useTutorial.getState()
+    useTutorial.getState().stop()
+    useSettings.getState().setTutorialSeen(true)
+    useSettings.getState().setMode(returnTo)
+  }, [])
+  // Leaving the workspace ends the tutorial; its practice lines are not kept.
+  useEffect(() => () => useTutorial.getState().stop(), [])
+
+  // Read by the key handler without re-adding it.
+  const settingsOpenRef = useRef(settingsOpen)
+  const fullscreenRef = useRef(fullscreen)
+  useEffect(() => {
+    settingsOpenRef.current = settingsOpen
+    fullscreenRef.current = fullscreen
+  })
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || isTypingTarget(event.target)) return
+      if (event.defaultPrevented) return
       const settings = useSettings.getState()
+      const tutorial = useTutorial.getState().active
       const key = event.key.toLowerCase()
       const command = event.ctrlKey || event.metaKey
+      // Ctrl+S saves the drawing, never the web page.
+      if (command && !event.altKey && key === 's') {
+        event.preventDefault()
+        if (settings.mode === 'draw' && !tutorial) void saveDrawingAndTell()
+        return
+      }
+      if (key === 'escape') {
+        setFlyout(null)
+        setGuide((g) => (g === 'open' ? 'closed' : g))
+        if (settingsOpenRef.current) closeSettings()
+        return
+      }
+      if (isTypingTarget(event.target) || inNoShortcutZone(event.target)) return
       if (command && !event.altKey && (key === 'z' || key === 'y')) {
-        if (settings.mode !== 'draw') return
+        if (settings.mode !== 'draw' || tutorial) return
         event.preventDefault()
         const ink = useInk.getState()
         if (key === 'y' || event.shiftKey) ink.redo()
@@ -118,12 +223,15 @@ export default function Workspace() {
         return
       }
       if (command || event.altKey) return
+      if (key === 'f') {
+        if (fullscreenRef.current.supported) fullscreenRef.current.toggle()
+        return
+      }
+      // During the tutorial, the hand does everything.
+      if (tutorial) return
       if (key === 'w') {
         settings.setMode(settings.mode === 'write' ? 'draw' : 'write')
         setFlyout(null)
-      } else if (key === 'escape') {
-        setFlyout(null)
-        setGuide((g) => (g === 'open' ? 'closed' : g))
       } else if (settings.mode === 'draw') {
         if (key === 'b') useInk.getState().setTool('brush')
         else if (key === 'e') useInk.getState().setTool('eraser')
@@ -139,19 +247,44 @@ export default function Workspace() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [readerRef])
+  }, [readerRef, closeSettings])
+
+  const stageClass = [
+    'stage',
+    mirrored && 'stage--mirrored',
+    live && 'stage--live',
+    !cameraPicture && `stage--plain stage--${plainBackground}`,
+    tracking.boost.phase === 'on' && 'stage--boosted',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  // Messages and the tutorial sit just under the top bar, which takes more
+  // rows on narrow screens.
+  useEffect(() => {
+    const topbar = topbarRef.current
+    const workspace = workspaceRef.current
+    if (!topbar || !workspace) return
+    const observer = new ResizeObserver(() => {
+      workspace.style.setProperty('--topbar-height', `${topbar.offsetHeight}px`)
+    })
+    observer.observe(topbar)
+    return () => observer.disconnect()
+  }, [])
 
   return (
-    <div className={`workspace workspace--${mode}`}>
-      <div className={`stage${mirrored ? ' stage--mirrored' : ''}${live ? ' stage--live' : ''}`} aria-hidden="true">
+    <div ref={workspaceRef} className={`workspace workspace--${mode}`}>
+      <div className={stageClass} aria-hidden="true">
         <video ref={videoRef} className="stage__video" muted playsInline autoPlay />
+        {/* The camera picture after the low-light boost, when it is on. */}
+        <canvas ref={boostRef} className="stage__boost" />
         {/* Under the ink, so the letter's lines are drawn over it. */}
-        {live && writing && <WritingBox reader={reader.state} />}
+        {live && writing && !tutorialActive && <WritingBox reader={reader.state} />}
         <canvas ref={inkRef} className="stage__ink" />
         <canvas ref={overlayRef} className="stage__overlay" />
       </div>
 
-      <header className="topbar">
+      <header ref={topbarRef} className="topbar">
         <a className="btn btn--ghost glass" href="#/" aria-label="Back to home">
           <ArrowLeft size={20} aria-hidden="true" />
           <span className="btn__label">Home</span>
@@ -159,57 +292,34 @@ export default function Workspace() {
         <h1 ref={headingRef} tabIndex={-1} className="sr-only">
           {writing ? 'Air writing workspace' : 'Air drawing workspace'}
         </h1>
-        <ModeSwitch />
+        {!tutorialActive && <ModeSwitch />}
         <div className="topbar__status">
           <StatusPill status={status} />
         </div>
         <div className="topbar__tools">
-          {live && camera.cameras.length > 1 && (
-            <label className="camera-picker glass">
-              <Video size={18} aria-hidden="true" />
-              <span className="sr-only">Camera</span>
-              <select
-                value={camera.activeId ?? ''}
-                onChange={(event) => camera.selectCamera(event.target.value)}
-              >
-                {camera.activeId === null && <option value="">Default camera</option>}
-                {camera.cameras.map((device) => (
-                  <option key={device.deviceId} value={device.deviceId}>
-                    {device.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {live && !writing && !tutorialActive && <FileActions flyout={flyout} onFlyout={setFlyout} guard={guard} />}
+          <a className="btn btn--ghost glass" href="#/gallery" {...pressable} title="Your saved drawings">
+            <Images size={20} aria-hidden="true" />
+            <span className="btn__label">Gallery</span>
+          </a>
           {live && (
             <button
               type="button"
-              className="btn btn--ghost glass"
-              onClick={() => setPenHand(penHand === 'Right' ? 'Left' : 'Right')}
-              title="The hand that draws when both are in view. Press to switch."
+              className="btn btn--ghost glass toggle topbar__wide-only"
+              {...pressable}
+              aria-pressed={cameraPicture}
+              title="Show or hide the camera picture. Your hands are tracked either way."
+              onClick={() => setCameraPicture(!cameraPicture)}
             >
-              <Hand size={20} aria-hidden="true" className={penHand === 'Left' ? 'flip-x' : undefined} />
-              <span className="sr-only">Drawing hand: </span>
-              <span className="btn__label">{penHand === 'Right' ? 'Right hand' : 'Left hand'}</span>
+              {cameraPicture ? <Video size={20} aria-hidden="true" /> : <VideoOff size={20} aria-hidden="true" />}
+              <span className="btn__label">Camera picture</span>
             </button>
           )}
-          {live && (
+          {live && !tutorialActive && (
             <button
               type="button"
               className="btn btn--ghost glass toggle"
-              aria-pressed={mirrored}
-              onClick={() => setMirrored(!mirrored)}
-              title="Show the camera like a mirror"
-            >
-              <ArrowLeftRight size={20} aria-hidden="true" />
-              <span className="btn__label">Mirror</span>
-            </button>
-          )}
-          {live && (
-            <button
-              type="button"
-              className="btn btn--ghost glass toggle"
-              {...{ [DWELL_ATTRIBUTE]: '' }}
+              {...pressable}
               aria-expanded={guideShown}
               aria-controls={guideShown ? 'gesture-guide' : undefined}
               title="Show how to use your hands"
@@ -219,10 +329,38 @@ export default function Workspace() {
               <span className="btn__label">Help</span>
             </button>
           )}
+          <button
+            ref={settingsButtonRef}
+            type="button"
+            className="btn btn--ghost glass toggle"
+            {...pressable}
+            aria-expanded={settingsOpen}
+            aria-controls={settingsOpen ? 'settings-panel' : undefined}
+            title="Settings"
+            onClick={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))}
+          >
+            <Settings size={20} aria-hidden="true" />
+            <span className="btn__label">Settings</span>
+          </button>
+          {/* Browsers allow full screen only after a click or a key press, so
+              this button cannot be pressed by pointing. */}
+          {fullscreen.supported && (
+            <button
+              type="button"
+              className="btn btn--ghost glass toggle topbar__fullscreen topbar__wide-only"
+              aria-pressed={fullscreen.active}
+              aria-keyshortcuts="F"
+              title={fullscreen.active ? 'Leave full screen (F)' : 'Full screen (F)'}
+              onClick={fullscreen.toggle}
+            >
+              {fullscreen.active ? <Minimize size={20} aria-hidden="true" /> : <Maximize size={20} aria-hidden="true" />}
+              <span className="sr-only">Full screen</span>
+            </button>
+          )}
         </div>
       </header>
 
-      {live && writing && <GuessChips />}
+      {live && writing && !tutorialActive && <GuessChips />}
 
       {camera.state.phase !== 'live' && <CameraPanel state={camera.state} onStart={camera.start} />}
 
@@ -241,23 +379,47 @@ export default function Workspace() {
         </section>
       )}
 
-      <UndoToast message="Canvas cleared." clears={inkClears} onUndo={undoInk} />
-      <UndoToast message="Text cleared." clears={textClears} onUndo={undoClearText} />
+      {/* Under the top bar: messages, and the hand tutorial. Up here its
+          buttons are easy to point at, as the hand stays in the camera's view
+          below them. */}
+      <div className="coach">
+        <ToastHost placement="inline" />
+        {ready && tutorialActive && <Tutorial status={air.status} onFinish={finishTutorial} />}
+        {offerTutorial && (
+          <TutorialOffer onStart={startTutorial} onDismiss={() => useSettings.getState().setTutorialSeen(true)} />
+        )}
+      </div>
+
+      {settingsOpen && (
+        <SettingsPanel
+          side={toolbarSide === 'right' ? 'left' : 'right'}
+          cameras={camera.cameras}
+          activeCameraId={camera.activeId}
+          onSelectCamera={camera.selectCamera}
+          boost={tracking.boost}
+          onStartTutorial={startTutorial}
+          onClose={closeSettings}
+        />
+      )}
 
       {/* Stacked along the bottom, so nothing covers anything else. On wide
           screens the drawing tools leave it for the side of the drawing hand. */}
       <div className="dock">
-        {guideShown && <GestureGuide mode={mode} onClose={() => setGuide('closed')} />}
-        {live && !writing && <Toolbar flyout={flyout} onFlyout={setFlyout} side={toolbarSide} />}
-        {live && writing && <WritingTools side={toolbarSide} readerRef={reader.readerRef} />}
+        {guideShown && <GestureGuide mode={mode} onClose={() => setGuide('closed')} onStartTutorial={startTutorial} />}
+        {live && !writing && !tutorialActive && <Toolbar flyout={flyout} onFlyout={setFlyout} side={toolbarSide} />}
+        {live && writing && !tutorialActive && <WritingTools side={toolbarSide} readerRef={reader.readerRef} />}
         {live && (
           <MetricsHud
             metrics={tracking.metrics}
             engine={tracking.tracker.phase === 'ready' ? tracking.tracker : null}
           />
         )}
-        {live && writing && <WritingPanel reader={reader.state} onRetry={reader.retry} />}
+        {live && writing && !tutorialActive && <WritingPanel reader={reader.state} onRetry={reader.retry} />}
       </div>
+
+      {/* Dialogs open here: above the page, under the hand overlay. */}
+      <div id={DIALOG_ROOT_ID} />
+      {dialog}
     </div>
   )
 }
@@ -266,6 +428,11 @@ export default function Workspace() {
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   return target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)
+}
+
+/** Panels with their own controls, such as Settings, and dialogs, keep their keys. */
+function inNoShortcutZone(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-no-shortcuts], [role="alertdialog"]') !== null
 }
 
 /** Elements that Space presses. */

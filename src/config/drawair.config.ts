@@ -11,10 +11,15 @@ export const cameraConfig = {
 export const trackingConfig = {
   // Both hands are tracked.
   numHands: 2,
-  // MediaPipe's defaults. Settings will expose these as "sensitivity" later.
-  minHandDetectionConfidence: 0.5,
-  minHandPresenceConfidence: 0.5,
-  minTrackingConfidence: 0.5,
+  // Hand detection sensitivity, chosen in Settings. MediaPipe ignores a hand
+  // whose detection, presence or tracking score is below this confidence.
+  // Medium is MediaPipe's own default. High finds hands in dim light or
+  // farther away, but can also mistake other things for a hand.
+  confidence: {
+    low: 0.7,
+    medium: 0.5,
+    high: 0.3,
+  },
 } as const
 
 export const metricsConfig = {
@@ -40,18 +45,19 @@ export const overlayConfig = {
   guideDelayMs: 1500,
 } as const
 
-// Smoothing of the fingertip with the One Euro filter (see docs/gestures.md).
-// Positions are measured in camera-frame heights, so 1 means the full height of
-// the picture and the numbers do not depend on the camera's resolution.
+// Smoothing of the fingertip with the One Euro filter (see docs/gestures.md),
+// in three strengths chosen in Settings. Positions are measured in camera-frame
+// heights, so 1 means the full height of the picture and the numbers do not
+// depend on the camera's resolution.
+//  - minCutoffHz: how firmly a slow or still fingertip is steadied, in hertz.
+//    Lower is steadier, but slow movements trail a little more.
+//  - beta: how quickly the smoothing lets go as the fingertip speeds up.
+//    Higher means less lag on fast strokes, but more jitter.
+//  - speedCutoffHz: smoothing of the speed estimate itself, in hertz.
 export const smoothingConfig = {
-  // How firmly a slow or still fingertip is steadied, in hertz. Lower is
-  // steadier, but slow movements trail a little more.
-  minCutoffHz: 1.2,
-  // How quickly the smoothing lets go as the fingertip speeds up. Higher means
-  // less lag on fast strokes, but more jitter.
-  beta: 6,
-  // Smoothing of the speed estimate itself, in hertz.
-  speedCutoffHz: 1,
+  low: { minCutoffHz: 2.4, beta: 10, speedCutoffHz: 1 },
+  medium: { minCutoffHz: 1.2, beta: 6, speedCutoffHz: 1 },
+  high: { minCutoffHz: 0.6, beta: 3, speedCutoffHz: 1 },
 } as const
 
 // How a hand pose is read (see docs/gestures.md).
@@ -76,18 +82,27 @@ export const gestureConfig = {
 
 // Pressing buttons by hovering over them with two fingers.
 export const dwellConfig = {
-  // Hold the pointer on a button this long to press it.
-  pressMs: 600,
+  // Hold the pointer on a button this long to press it. Chosen in Settings.
+  pressMs: {
+    short: 400,
+    medium: 600,
+    long: 900,
+  },
   // A pointer this close to a button (in screen pixels) still counts as on it.
   hitSlopPx: 12,
 } as const
 
-// The closed-fist command.
+// The closed-fist command in Draw mode. Settings choose what it does.
 export const commandConfig = {
-  // Hold a fist this long to clear the canvas. A ring fills meanwhile.
-  fistHoldMs: 1200,
-  // How long the "Canvas cleared" message, with its Undo button, stays up.
-  undoToastMs: 6000,
+  // Hold a fist this long for its command. A ring fills meanwhile. Clearing
+  // asks for the longest hold, as it removes the most.
+  fistHoldMs: {
+    clear: 1200,
+    undo: 700,
+    save: 900,
+  },
+  // How long messages such as "Canvas cleared", with an Undo button, stay up.
+  toastMs: 6000,
 } as const
 
 // Ink, sizes and history.
@@ -125,8 +140,12 @@ export const inkConfig = {
 // (see ml/README.md).
 export const writingConfig = {
   // Once the pen has been lifted for this long, the letter is read and typed.
-  // A new line started before then belongs to the same letter.
-  letterPauseMs: 1000,
+  // A new line started before then belongs to the same letter. Chosen in Settings.
+  letterPauseMs: {
+    short: 700,
+    medium: 1000,
+    long: 1400,
+  },
   // Hold a fist this long to delete the last letter (or the letter being written).
   deleteHoldMs: 700,
   // Writing lines: their color, and their width as a share of the picture's
@@ -146,4 +165,56 @@ export const writingConfig = {
   modelFrame: 28,
   modelBox: 20,
   modelLineWidth: 3.6,
+} as const
+
+// Saving in this browser (IndexedDB). Nothing is uploaded.
+export const storageConfig = {
+  // The drawing and the typed text are saved this long after each change, so
+  // reloading or closing the tab loses nothing.
+  autosaveDelayMs: 400,
+} as const
+
+// PNG export. Lines are data, so they are redrawn sharply at the export size.
+export const exportConfig = {
+  // The longer side of an exported picture, in pixels.
+  longSidePx: 1920,
+  // Background colors, as in the app.
+  dark: '#0A0E27',
+  white: '#FFFFFF',
+} as const
+
+// The optional low-light boost, which brightens each camera frame before hand
+// tracking: as a whole first, then where it is still dark, with OpenCV's CLAHE
+// (contrast-limited adaptive histogram equalization). See lowlight/gain.ts.
+export const lowLightConfig = {
+  // Frames are boosted at this width, keeping their shape. MediaPipe looks for
+  // hands in small pictures anyway, so a larger one would only cost time.
+  width: 640,
+  // The whole frame is brightened until its bright end (all but the brightest
+  // 1% of pixels) reaches this level, out of 255.
+  exposureTarget: 150,
+  // No pixel is brightened more than this many times, so that the noise in a
+  // dark corner is not blown up.
+  maxGain: 8,
+  // How far CLAHE may raise contrast in each tile. Higher brightens dark parts
+  // more, and brings out more noise.
+  clipLimit: 2,
+  // CLAHE works on this many tiles across and down.
+  tiles: 8,
+  // OpenCV is a 13 MB download the first time. If it has not started by then,
+  // the boost gives up and says so.
+  loadTimeoutMs: 120_000,
+  // A frame that has not come back by then is given up, so hand tracking
+  // never waits on a stuck worker.
+  frameTimeoutMs: 2_000,
+} as const
+
+// The hand tutorial.
+export const tutorialConfig = {
+  // How long a hand, or a pose, must be seen for its step to count.
+  holdMs: 500,
+  // A practice line counts once it is this long, as a share of the picture's height.
+  minLineShare: 0.12,
+  // How long "Done" shows before the next step.
+  stepDoneMs: 900,
 } as const

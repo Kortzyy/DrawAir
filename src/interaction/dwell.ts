@@ -14,7 +14,7 @@ export interface DwellState<T> {
 }
 
 export class DwellTimer<T> {
-  private readonly pressMs: number
+  private pressMs: number
   private target: T | null = null
   private since = 0
   private pressed = false
@@ -39,5 +39,10 @@ export class DwellTimer<T> {
   reset(): void {
     this.target = null
     this.pressed = false
+  }
+
+  /** Changes how long a press takes, as when a setting changes. */
+  setPressMs(pressMs: number): void {
+    this.pressMs = pressMs
   }
 }

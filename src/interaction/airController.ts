@@ -21,7 +21,7 @@ import type { InkDocument, InkPoint, InkTool, Stroke } from '../drawing/document
 import { choosePenHand, type Point2, wristOf } from '../gestures/penHand.ts'
 import { classifyPose, type Pose } from '../gestures/pose.ts'
 import { coverTransform, mapPoint, type Point, type Size, unmapPoint } from '../mapping/viewMapping.ts'
-import { OneEuroFilter2D } from '../smoothing/oneEuro.ts'
+import { OneEuroFilter2D, type OneEuroOptions } from '../smoothing/oneEuro.ts'
 import { Settled } from '../state/settle.ts'
 import type { HandSide } from '../vision/handedness.ts'
 import type { TrackedHand } from '../vision/hands.ts'
@@ -45,6 +45,10 @@ export interface PenSettings {
   sizeShare: number
   /** How long a fist is held before its command runs. */
   fistHoldMs: number
+  /** How strongly the fingertip is smoothed. */
+  smoothing: OneEuroOptions
+  /** How long the pointer rests on a button to press it. */
+  pressMs: number
 }
 
 export interface AirControllerDeps<T> {
@@ -117,8 +121,8 @@ const MAX_PENDING = 30
 export class AirController<T> {
   private readonly deps: AirControllerDeps<T>
   private readonly pose = new Settled<SettledPose>('none', gestureConfig.holdMs)
-  private readonly filter = new OneEuroFilter2D(smoothingConfig)
-  private readonly dwell = new DwellTimer<T>(dwellConfig.pressMs)
+  private readonly filter = new OneEuroFilter2D(smoothingConfig.medium)
+  private readonly dwell = new DwellTimer<T>(dwellConfig.pressMs.medium)
   private penWrist: Point2 | null = null
   private lostSince: number | null = null
   private pending: InkPoint[] = []
@@ -134,6 +138,8 @@ export class AirController<T> {
 
   update(frame: FrameInput): FrameOutput {
     const settings = this.deps.settings()
+    this.filter.setOptions(settings.smoothing)
+    this.dwell.setPressMs(settings.pressMs)
     const choice = choosePenHand(
       frame.hands,
       settings.penHand,
@@ -207,6 +213,12 @@ export class AirController<T> {
     this.penWrist = null
     this.lostSince = null
     this.setStatus({ mode: 'none' })
+  }
+
+  /** Like release(), but a line in progress is dropped instead of kept. */
+  cancel(): void {
+    this.active = null
+    this.release()
   }
 
   private isBusy(): boolean {

@@ -14,6 +14,39 @@ describe('saved settings', () => {
     expect(sanitize('mirrored')).toEqual({})
   })
 
+  it('keeps the Phase 5 settings when they are valid', () => {
+    const saved = {
+      cameraPicture: false,
+      plainBackground: 'white',
+      exportBackground: 'transparent',
+      sensitivity: 'high',
+      smoothing: 'low',
+      pressTime: 'long',
+      fistAction: 'save',
+      letterPause: 'short',
+      lowLightBoost: true,
+      tutorialSeen: true,
+    }
+    expect(sanitize(saved)).toEqual(saved)
+  })
+
+  it('drops Phase 5 settings it does not know', () => {
+    expect(
+      sanitize({
+        cameraPicture: 'no',
+        plainBackground: 'camera',
+        exportBackground: 'jpeg',
+        sensitivity: 'max',
+        smoothing: 2,
+        pressTime: 'instant',
+        fistAction: 'explode',
+        letterPause: null,
+        lowLightBoost: 'on',
+        tutorialSeen: 1,
+      }),
+    ).toEqual({})
+  })
+
   it('knows the two modes', () => {
     expect(isWorkspaceMode('draw')).toBe(true)
     expect(isWorkspaceMode('write')).toBe(true)

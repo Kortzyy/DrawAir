@@ -2,11 +2,14 @@
 // publishes the measured numbers for the on-screen counter.
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { metricsConfig, overlayConfig } from '../config/drawair.config.ts'
+import { metricsConfig, overlayConfig, trackingConfig } from '../config/drawair.config.ts'
 import type { PenOverlay } from '../interaction/airController.ts'
+import type { BoostState } from '../lowlight/boostState.ts'
+import { type LowLightBooster, startLowLightBooster } from '../lowlight/lowLightBooster.ts'
 import type { Size } from '../mapping/viewMapping.ts'
 import { EMPTY_METRICS, type MetricsSnapshot, TrackingMeter } from '../metrics/trackingMeter.ts'
 import { OverlayRenderer } from '../overlay/OverlayRenderer.ts'
+import { useSettings } from '../state/settingsStore.ts'
 import { Settled } from '../state/settle.ts'
 import { type Delegate, type HandTracker, loadHandTracker } from './handTracker.ts'
 import { type TrackedHand, toTrackedHands } from './hands.ts'
@@ -35,15 +38,21 @@ export interface HandTracking {
   /** Hands in view, held steady for a moment so the status does not flicker. */
   handCount: number
   metrics: MetricsSnapshot
+  /** The optional low-light boost. */
+  boost: BoostState
   retry: () => void
 }
 
 interface Options {
   videoRef: RefObject<HTMLVideoElement | null>
   canvasRef: RefObject<HTMLCanvasElement | null>
+  /** Shows the boosted camera picture while the low-light boost is on. */
+  boostCanvasRef: RefObject<HTMLCanvasElement | null>
   /** True while the camera is live. */
   active: boolean
   mirrored: boolean
+  /** Settings: brighten dark frames with OpenCV before looking for hands. */
+  lowLight: boolean
   /** Turns hands into drawing; runs before the overlay is drawn. */
   onFrame?: FrameHandler
 }
@@ -55,12 +64,33 @@ interface Outcome {
   state: Exclude<TrackerState, { phase: 'loading' }>
 }
 
-export function useHandTracking({ videoRef, canvasRef, active, mirrored, onFrame }: Options): HandTracking {
+export function useHandTracking({
+  videoRef,
+  canvasRef,
+  boostCanvasRef,
+  active,
+  mirrored,
+  lowLight,
+  onFrame,
+}: Options): HandTracking {
   const [preference, setPreference] = useState<Delegate | 'auto'>('auto')
   const [attempt, setAttempt] = useState(0)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [handCount, setHandCount] = useState(0)
   const [metrics, setMetrics] = useState<MetricsSnapshot>(EMPTY_METRICS)
+  // Each time the boost is switched on or off starts a new session, so a late
+  // answer from an earlier one cannot change what is shown.
+  const [boostSession, setBoostSession] = useState({ lowLight, id: 0 })
+  if (boostSession.lowLight !== lowLight) setBoostSession({ lowLight, id: boostSession.id + 1 })
+  const session = boostSession.id
+  const [boostOutcome, setBoostOutcome] = useState<{ session: number; state: BoostState } | null>(null)
+  const boost: BoostState = !lowLight
+    ? { phase: 'off' }
+    : boostOutcome?.session === session
+      ? boostOutcome.state
+      : { phase: 'loading' }
+  // The running booster, read by the per-frame loop.
+  const boosterRef = useRef<LowLightBooster | null>(null)
 
   // Each load (first try, retry, CPU fallback) has its own key, so an outdated
   // result can never replace the current one.
@@ -97,6 +127,45 @@ export function useHandTracking({ videoRef, canvasRef, active, mirrored, onFrame
     }
   }, [preference, loadKey])
 
+  // The sensitivity chosen in Settings, applied while tracking runs.
+  const sensitivity = useSettings((s) => s.sensitivity)
+  useEffect(() => {
+    if (!instance) return
+    instance.setConfidence(trackingConfig.confidence[sensitivity]).catch((error: unknown) => {
+      console.warn('DrawAir: the hand detection sensitivity could not be changed.', error)
+    })
+  }, [instance, sensitivity])
+
+  // The low-light boost loads OpenCV only once it is switched on, and stops
+  // its worker when it is switched off. If it fails, tracking goes on with the
+  // plain camera picture; switching it off and on again tries afresh.
+  useEffect(() => {
+    if (!lowLight) return
+    const booster = startLowLightBooster()
+    let current = true
+    booster.ready.then(
+      () => {
+        if (!current) return
+        boosterRef.current = booster
+        setBoostOutcome({ session, state: { phase: 'on' } })
+      },
+      () => {
+        // Reported through `stopped` below.
+      },
+    )
+    void booster.stopped.then((error) => {
+      if (boosterRef.current === booster) boosterRef.current = null
+      if (!current) return
+      console.warn('DrawAir: the low-light boost stopped.', error)
+      setBoostOutcome({ session, state: { phase: 'error', message: describe(error) } })
+    })
+    return () => {
+      current = false
+      if (boosterRef.current === booster) boosterRef.current = null
+      booster.close()
+    }
+  }, [lowLight, session])
+
   // Analyse every camera frame while the camera is live.
   useEffect(() => {
     const video = videoRef.current
@@ -107,9 +176,19 @@ export function useHandTracking({ videoRef, canvasRef, active, mirrored, onFrame
     const meter = new TrackingMeter()
     const settledCount = new Settled(0, overlayConfig.statusSettleMs)
     let shownCount = 0
+    // The boosted picture is shown in place of the video while the boost is on.
+    const boostCanvas = boostCanvasRef.current
+    const boostContext = boostCanvas?.getContext('2d', { alpha: false }) ?? null
 
     const stop = startTrackingLoop(video, instance, {
-      onResult(result, timing) {
+      onResult(result, timing, boosted) {
+        if (boosted && boostCanvas && boostContext) {
+          if (boostCanvas.width !== boosted.width || boostCanvas.height !== boosted.height) {
+            boostCanvas.width = boosted.width
+            boostCanvas.height = boosted.height
+          }
+          boostContext.drawImage(boosted, 0, 0)
+        }
         const hands = toTrackedHands(result)
         const source = { width: video.videoWidth, height: video.videoHeight }
         const mirrored = mirroredRef.current
@@ -142,7 +221,7 @@ export function useHandTracking({ videoRef, canvasRef, active, mirrored, onFrame
           setOutcome({ key: loadKey, instance: null, state: { phase: 'error', message: describe(error) } })
         }
       },
-    })
+    }, () => boosterRef.current)
     const timer = window.setInterval(() => setMetrics(meter.snapshot(performance.now())), metricsConfig.hudRefreshMs)
 
     return () => {
@@ -152,11 +231,11 @@ export function useHandTracking({ videoRef, canvasRef, active, mirrored, onFrame
       setHandCount(0)
       setMetrics(EMPTY_METRICS)
     }
-  }, [active, instance, preference, loadKey, videoRef, canvasRef])
+  }, [active, instance, preference, loadKey, videoRef, canvasRef, boostCanvasRef])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
-  return { tracker, handCount, metrics, retry }
+  return { tracker, handCount, metrics, boost, retry }
 }
 
 function describe(error: unknown): string {

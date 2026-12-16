@@ -2,10 +2,10 @@ import { Brush, Eraser, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
 import { inkConfig } from '../../config/drawair.config.ts'
 import { useInk } from '../../drawing/inkStore.ts'
-import { DWELL_ATTRIBUTE } from '../../interaction/useAirDrawing.ts'
+import { DWELL_ATTRIBUTE } from '../../interaction/dwellAttribute.ts'
 import { type BrushSize, useSettings } from '../../state/settingsStore.ts'
 
-export type Flyout = 'color' | 'size' | null
+export type Flyout = 'color' | 'size' | 'export' | null
 
 /** Every control here can also be pressed by holding two fingers on it. */
 const pressable = { [DWELL_ATTRIBUTE]: '' }
@@ -39,7 +39,7 @@ export function Toolbar({ flyout, onFlyout, side }: Props) {
 
   // A click anywhere else closes an open color or size list.
   useEffect(() => {
-    if (!flyout) return
+    if (flyout !== 'color' && flyout !== 'size') return
     const onPointerDown = (event: PointerEvent) => {
       if (!toolbarRef.current?.contains(event.target as Node)) onFlyout(null)
     }

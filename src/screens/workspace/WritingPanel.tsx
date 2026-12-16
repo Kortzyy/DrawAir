@@ -1,7 +1,7 @@
 import { LoaderCircle, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { writingConfig } from '../../config/drawair.config.ts'
-import { DWELL_ATTRIBUTE } from '../../interaction/useAirDrawing.ts'
+import { DWELL_ATTRIBUTE } from '../../interaction/dwellAttribute.ts'
 import type { ReaderState } from '../../writing/useLetterReader.ts'
 import { useWriting } from '../../writing/writingStore.ts'
 

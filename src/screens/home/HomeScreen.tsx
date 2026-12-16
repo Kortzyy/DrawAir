@@ -4,6 +4,7 @@ import {
   Code,
   Gauge,
   Hand,
+  Images,
   MousePointer2,
   Pencil,
   PenLine,
@@ -16,6 +17,7 @@ import { HandGlyph } from '../../components/HandGlyph.tsx'
 import { LogoMark } from '../../components/LogoMark.tsx'
 import { type GlyphPose } from '../../gestures/gestureHelp.ts'
 import { POSE_GLYPHS } from '../../gestures/poseGlyphs.ts'
+import { ToastHost } from '../../ui/ToastHost.tsx'
 import { Landmark } from '../../vision/landmarks.ts'
 import { HeroArt } from './HeroArt.tsx'
 import { DrawPreview, WritePreview } from './ModePreviews.tsx'
@@ -52,7 +54,12 @@ const gestures: ReadonlyArray<{ pose: GlyphPose; shape: string; text: string; ti
     tips: [Landmark.INDEX_TIP],
   },
   { pose: 'pause', shape: 'Open hand', text: 'Lifts the pen. When writing, a short pause finishes the letter.', tips: [] },
-  { pose: 'command', shape: 'Fist', text: 'Hold it to clear the canvas, or to delete the last letter.', tips: [] },
+  {
+    pose: 'command',
+    shape: 'Fist',
+    text: 'Hold it to clear the canvas, or to delete the last letter. Settings can make it undo or save instead.',
+    tips: [],
+  },
 ]
 
 const steps = [
@@ -81,11 +88,17 @@ export function HomeScreen() {
           <LogoMark size={34} />
           <span className="brand__name">DrawAir</span>
         </a>
-        <a className="btn btn--ghost" href={REPOSITORY_URL} target="_blank" rel="noreferrer">
-          <Code size={18} aria-hidden="true" />
-          <span>Source code</span>
-          <span className="sr-only">(opens GitHub in a new tab)</span>
-        </a>
+        <nav className="home__nav" aria-label="DrawAir">
+          <a className="btn btn--ghost" href={routeHref('gallery')}>
+            <Images size={18} aria-hidden="true" />
+            <span>Gallery</span>
+          </a>
+          <a className="btn btn--ghost" href={REPOSITORY_URL} target="_blank" rel="noreferrer">
+            <Code size={18} aria-hidden="true" />
+            <span className="home__nav-label">Source code</span>
+            <span className="sr-only">(opens GitHub in a new tab)</span>
+          </a>
+        </nav>
       </header>
 
       <main className="home__main">
@@ -214,14 +227,22 @@ export function HomeScreen() {
             <p>
               Hand tracking runs on your device with Google’s open-source MediaPipe, and so does DrawAir’s own letter
               reader. DrawAir has no accounts and sends nothing anywhere: no video, no drawings, no text, no
-              analytics. The site’s security policy also blocks the usage statistics MediaPipe would otherwise send to
-              Google.
+              analytics. Your drawings, text and settings are kept in this browser only. The site’s security policy
+              also blocks the usage statistics MediaPipe would otherwise send to Google.
             </p>
           </article>
           <article className="info-card">
-            <Sparkles size={24} aria-hidden="true" className="info-card__icon" />
-            <h2>Coming next</h2>
-            <p>Saving your drawings in this browser, and exporting them and your text.</p>
+            <Images size={24} aria-hidden="true" className="info-card__icon" />
+            <h2>Your gallery, even offline</h2>
+            <p>
+              Save drawings to a gallery kept in this browser, and download them as PNG pictures with a transparent,
+              dark or white background, or your text as a file. Drawing and writing work offline too, once you have
+              used each with a connection, and your browser can install DrawAir like an app.
+            </p>
+            <a className="text-link" href={routeHref('gallery')}>
+              Open your gallery
+              <ArrowRight size={18} aria-hidden="true" />
+            </a>
           </article>
         </section>
 
@@ -249,6 +270,8 @@ export function HomeScreen() {
           .
         </p>
       </footer>
+
+      <ToastHost placement="bottom" />
     </div>
   )
 }

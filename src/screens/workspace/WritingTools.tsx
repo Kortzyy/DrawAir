@@ -1,5 +1,6 @@
-import { Check, Copy, Delete, Space, Trash2 } from 'lucide-react'
+import { Check, Copy, Delete, FileDown, Space, Trash2 } from 'lucide-react'
 import { type RefObject, useEffect, useState } from 'react'
+import { downloadText } from '../../gallery/drawingFile.ts'
 import { useSettings } from '../../state/settingsStore.ts'
 import { CHARSETS } from '../../writing/charset.ts'
 import { finishLetter } from '../../writing/readLetter.ts'
@@ -21,7 +22,7 @@ interface Props {
 /**
  * Air Writing's tools, on the writing hand's side like the drawing tools:
  * what to write (capital letters, small letters or digits), Space, Delete,
- * Copy and Clear. Each can be pressed by pointing at it.
+ * Copy, Download and Clear. Each can be pressed by pointing at it.
  */
 export function WritingTools({ side, readerRef }: Props) {
   const text = useWriting((s) => s.text)
@@ -100,6 +101,17 @@ export function WritingTools({ side, readerRef }: Props) {
         onClick={() => void copy()}
       >
         {copied ? <Check size={22} aria-hidden="true" /> : <Copy size={22} aria-hidden="true" />}
+      </ToolButton>
+      <ToolButton
+        label="Download as a text file"
+        disabled={text.length === 0 && !waiting}
+        onClick={() => {
+          finishLetter(readerRef.current)
+          const typed = useWriting.getState().text
+          if (typed.length > 0) downloadText(typed)
+        }}
+      >
+        <FileDown size={22} aria-hidden="true" />
       </ToolButton>
       <ToolButton label="Clear text" danger disabled={text.length === 0} onClick={() => clearText()}>
         <Trash2 size={22} aria-hidden="true" />

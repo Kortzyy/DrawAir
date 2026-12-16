@@ -1,15 +1,19 @@
-// Two screens for now, addressed by the URL hash (#/ and #/workspace), so the
-// site works as plain static files on any host and the back button works.
+// Three screens, addressed by the URL hash (#/, #/workspace and #/gallery), so
+// the site works as plain static files on any host and the back button works.
 // The workspace also takes a mode, as in #/workspace?mode=write, so a link
 // can open Air Writing directly.
 
 import { useSyncExternalStore } from 'react'
 
-export type Route = 'home' | 'workspace'
+export type Route = 'home' | 'workspace' | 'gallery'
+
+const PATHS: Record<Route, string> = { home: '/', workspace: '/workspace', gallery: '/gallery' }
 
 export function parseRoute(hash: string): Route {
   const path = pathOf(hash).replace(/\/+$/, '')
-  return path === '/workspace' ? 'workspace' : 'home'
+  if (path === PATHS.workspace) return 'workspace'
+  if (path === PATHS.gallery) return 'gallery'
+  return 'home'
 }
 
 /** One value from the hash's query, as in #/workspace?mode=write, or null. */
@@ -19,7 +23,7 @@ export function routeParam(hash: string, name: string): string | null {
 }
 
 export function routeHref(route: Route, params: Record<string, string> = {}): string {
-  const base = route === 'workspace' ? '#/workspace' : '#/'
+  const base = `#${PATHS[route]}`
   const query = new URLSearchParams(params).toString()
   return query ? `${base}?${query}` : base
 }

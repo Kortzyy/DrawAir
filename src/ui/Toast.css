@@ -1,0 +1,78 @@
+/* One short message at a time, with at most one action. The host stays in the
+   page so screen readers announce each message; it lets clicks through. */
+.toast-host {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  display: flex;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+/* In the workspace: placed by its parent, under the top bar. */
+.toast-host--inline {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  transform: none;
+}
+
+/* On the home page and in the gallery: along the bottom. */
+.toast-host--bottom {
+  bottom: max(var(--space-6), env(safe-area-inset-bottom));
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-5);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-panel);
+  font-weight: 600;
+  pointer-events: auto;
+  animation: rise-in var(--duration-base) var(--ease-out);
+}
+
+.toast-host--inline .toast {
+  margin-bottom: var(--space-3);
+  animation-name: fade-in;
+}
+
+.toast__text {
+  margin-right: var(--space-2);
+}
+
+.toast--error {
+  border-color: rgba(248, 113, 113, 0.7);
+}
+
+.toast--error .toast__text::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-danger);
+  vertical-align: middle;
+}
+
+.toast__action {
+  border-radius: var(--radius-pill);
+}
+
+.toast__close {
+  border-radius: 50%;
+}
+
+@media (max-width: 720px) {
+  .toast {
+    padding-left: var(--space-4);
+    font-size: var(--text-sm);
+  }
+}

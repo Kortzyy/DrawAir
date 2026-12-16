@@ -27,7 +27,7 @@ export function smoothingFactor(cutoffHz: number, dtSeconds: number): number {
 }
 
 export class OneEuroFilter2D {
-  private readonly options: OneEuroOptions
+  private options: OneEuroOptions
   private last: Vec2 | null = null
   private lastTimeMs = 0
   private vx = 0
@@ -61,6 +61,11 @@ export class OneEuroFilter2D {
     }
     this.lastTimeMs = timeMs
     return { ...this.last }
+  }
+
+  /** Changes the smoothing from the next sample on, as when a setting changes. */
+  setOptions(options: OneEuroOptions): void {
+    this.options = options
   }
 
   /** Forgets the past, so the next sample is passed through as it is. */
