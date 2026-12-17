@@ -43,6 +43,20 @@
   animation-name: fade-in;
 }
 
+/* Dismissed: it fades out a little faster than it came, then is removed
+   (ToastHost.tsx). */
+.toast-host .toast--leaving {
+  pointer-events: none;
+  animation: toast-leave var(--duration-fast) var(--ease-in) forwards;
+}
+
+@keyframes toast-leave {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 .toast__text {
   margin-right: var(--space-2);
 }
@@ -74,5 +88,12 @@
   .toast {
     padding-left: var(--space-4);
     font-size: var(--text-sm);
+  }
+}
+
+/* High contrast: keep the red dot of an error. */
+@media (forced-colors: active) {
+  .toast--error .toast__text::before {
+    forced-color-adjust: none;
   }
 }

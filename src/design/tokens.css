@@ -9,8 +9,10 @@
   --color-surface-hover: rgba(255, 255, 255, 0.1);
   --color-border: rgba(255, 255, 255, 0.2);
   --color-border-subtle: rgba(255, 255, 255, 0.12);
-  /* Glass over the live camera: dark enough for white text on any background */
-  --glass-bg: rgba(10, 14, 39, 0.66);
+  /* Glass over the live camera. Dark enough that every text color here stays
+     readable over a white wall or the white background: at least 4.7:1, with
+     white text at 13:1. */
+  --glass-bg: rgba(10, 14, 39, 0.86);
   --glass-blur: blur(15px) saturate(140%);
 
   /* Text (contrast on --color-bg: 19:1 and 7.5:1) */
@@ -64,11 +66,13 @@
   --radius-pill: 999px;
   --shadow-panel: 0 12px 40px rgba(0, 0, 0, 0.35);
 
-  /* Motion (nothing runs longer than 500 ms) */
+  /* Motion (nothing runs longer than 500 ms). Things arrive easing out and
+     leave easing in, and leave faster than they arrive. */
   --duration-fast: 150ms;
   --duration-base: 220ms;
   --duration-slow: 300ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
 
   /* Touch targets */
   --target-min: 44px;

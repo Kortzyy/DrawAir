@@ -2,9 +2,10 @@
    along the bottom. The tools reuse the drawing toolbar's look. */
 
 .workspace--write {
-  /* Room taken by the top bar, and by the text bar and stats at the bottom. */
-  --top-space: 76px;
-  --dock-space: 184px;
+  /* Room taken by the top bar, and by the text bar and tools along the bottom,
+     as measured (Workspace.tsx). */
+  --top-space: var(--topbar-height, 76px);
+  --dock-space: var(--dock-height, 184px);
   /* The box: as big as fits above the guesses, centred in the free space. */
   --box: min(400px, 46vw, calc(100dvh - var(--top-space) - var(--dock-space) - 104px));
   --box-y: calc(var(--top-space) + (100dvh - var(--top-space) - var(--dock-space)) / 2 - 30px);
@@ -66,12 +67,13 @@
   border-color: var(--color-draw);
 }
 
-/* What to do next, on the box's top edge */
+/* What to do next, on the box's top edge. On a small box it may reach over
+   the corner marks rather than be cut off. */
 .writing-box__caption {
   position: absolute;
   top: 0;
   left: 50%;
-  max-width: calc(100% - 80px);
+  max-width: max(calc(100% - 80px), 240px);
   overflow: hidden;
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-border-subtle);
@@ -323,8 +325,8 @@
 
 @media (max-width: 720px) {
   .workspace--write {
-    --top-space: 124px;
-    --dock-space: 248px;
+    --top-space: var(--topbar-height, 124px);
+    --dock-space: var(--dock-height, 248px);
     --box: min(300px, 72vw, calc(100dvh - var(--top-space) - var(--dock-space) - 96px));
   }
 
@@ -355,5 +357,26 @@
      time with the pause, while other movement is switched off. */
   .writing-box--waiting .writing-box__progress {
     animation-duration: var(--pause) !important;
+  }
+}
+
+/* Windows high contrast: the pause bar, the caret and the chosen guess keep
+   a color of the system's own. */
+@media (forced-colors: active) {
+  .writing-box__progress {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .writing__caret {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .guess[aria-pressed='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
   }
 }

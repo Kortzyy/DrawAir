@@ -11,15 +11,27 @@
   width: min(380px, calc(100% - 2 * var(--space-4)));
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
-  animation: fade-in var(--duration-base) var(--ease-out);
+  /* Slides in from its own side of the screen. */
+  animation: settings-in var(--duration-base) var(--ease-out);
 }
 
 .settings--left {
+  --settings-from: calc(-1 * var(--space-4)) 0;
+
   left: max(var(--space-4), env(safe-area-inset-left));
 }
 
 .settings--right {
+  --settings-from: var(--space-4) 0;
+
   right: max(var(--space-4), env(safe-area-inset-right));
+}
+
+@keyframes settings-in {
+  from {
+    opacity: 0;
+    translate: var(--settings-from, 0 0);
+  }
 }
 
 .settings__head {
@@ -172,16 +184,45 @@
   outline-offset: 6px;
 }
 
-/* Narrow screens: a sheet along the bottom, over the tools. */
+/* Very short windows: down to the bottom edge, over the performance numbers,
+   so the settings have room to scroll. */
+@media (max-height: 560px) {
+  .settings {
+    bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  }
+}
+
+/* Narrow screens: a sheet along the bottom, over the tools, that rises into
+   place. */
 @media (max-width: 720px) {
   .settings,
   .settings--left,
   .settings--right {
+    --settings-from: 0 var(--space-4);
+
     top: auto;
     right: max(var(--space-2), env(safe-area-inset-right));
     left: max(var(--space-2), env(safe-area-inset-left));
     bottom: max(var(--space-2), env(safe-area-inset-bottom));
     width: auto;
     max-height: min(72dvh, 640px);
+  }
+}
+
+/* Windows high contrast: the brush colors keep their own colors, and the
+   chosen one is ringed in the system's highlight color. */
+@media (forced-colors: active) {
+  .swatch-choice__dot {
+    forced-color-adjust: none;
+  }
+
+  .swatch-choice input:checked + .swatch-choice__dot {
+    box-shadow:
+      0 0 0 3px Canvas,
+      0 0 0 5px Highlight;
+  }
+
+  .swatch-choice input:focus-visible + .swatch-choice__dot {
+    outline-color: Highlight;
   }
 }

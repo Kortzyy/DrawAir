@@ -245,6 +245,16 @@ select {
   }
 }
 
+/* Lists and menus grow out of the button that opened them; set
+   transform-origin on the list. Uses scale, so it adds to a transform that
+   places the list. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -253,6 +263,29 @@ select {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Windows high contrast: the system's colors replace these, so a chosen
+   option is marked with its highlight color. */
+@media (forced-colors: active) {
+  .segmented__option[aria-pressed='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  :focus-visible {
+    outline-color: Highlight;
+  }
+
+  /* Named outright: otherwise Chromium can keep a button painted in the
+     disabled color after it is enabled again, as Save is after a first line. */
+  .btn:disabled {
+    border-color: GrayText !important;
+    color: GrayText !important;
+    opacity: 1 !important;
   }
 }
 

@@ -7,7 +7,7 @@ runs on your own device with Google's open-source [MediaPipe](https://ai.google.
 DrawAir's own letter reader, so your video never leaves it.
 
 > **Status: preview.** Drawing and writing in the air, a gallery of saved drawings, PNG export and offline use work
-> today. Final polish and testing come next.
+> today, and the layout and accessibility have had a polish. Testing comes next.
 
 ## How to use it
 
@@ -117,6 +117,23 @@ without it. In a darker video it found none either way, and in normal light it m
   times) and whether MediaPipe runs on the GPU or the CPU. It shows the tracking rate and opens for the rest.
 - Mirror view (on by default) and a camera picker when you have more than one camera. Both are remembered.
 - A gesture guide that shows itself when no hand has been in view for a moment, and from the Help button at any time.
+
+## Accessibility
+
+- Every control works with a mouse and the keyboard, and shows a focus ring when reached with the keyboard. In the
+  workspace, most buttons can also be pressed by pointing at them with two fingers. Drawing and writing themselves need
+  a hand in front of the camera.
+- Buttons that show only an icon show their name under them on hover, on keyboard focus and while a hand points at
+  them, before the press. Screen readers read every button's name.
+- The panels over the camera picture are dark enough for their text to stay readable over a white wall or the white
+  background: at least 4.7:1, and 13:1 for white text.
+- In Windows high contrast mode, chosen options, switches, the button a hand points at and the colour swatches stay
+  visible.
+- Most movement takes 150 to 300 ms, and it stops when the system asks for reduced motion. The bar that fills before
+  a written letter is read keeps filling, as it shows time.
+- Messages such as "Canvas cleared" stay while the mouse, the keyboard or a hand is on them.
+- The workspace fits windows from 320 px wide, and short laptop windows: the side tools get smaller, then take two
+  columns, and on narrow screens they move to a bar along the bottom.
 
 ## Privacy
 

@@ -142,3 +142,45 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* Windows high contrast: a chosen option and a switch that is on are marked
+   with the system's highlight color, and the switch keeps a visible knob. */
+@media (forced-colors: active) {
+  .choice input:checked + .choice__text {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .choice input:focus-visible + .choice__text {
+    outline-color: Highlight;
+  }
+
+  .switch {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: Canvas;
+  }
+
+  .switch::before {
+    background: ButtonText;
+  }
+
+  .switch:checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .switch:checked::before {
+    background: HighlightText;
+  }
+
+  .switch:disabled {
+    border-color: GrayText;
+  }
+
+  .switch:disabled::before {
+    background: GrayText;
+  }
+}

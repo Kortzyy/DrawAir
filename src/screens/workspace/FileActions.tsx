@@ -61,12 +61,14 @@ export function FileActions({ flyout, onFlyout, guard }: Props) {
         {saved ? <Check size={20} aria-hidden="true" /> : <Save size={20} aria-hidden="true" />}
         <span className="btn__label btn__label--keep">{saved ? 'Saved' : 'Save'}</span>
       </button>
+      {/* On laptop screens New and Export show only their icons, and their
+          names appear as tooltips. A disabled button says why in its title. */}
       <button
         type="button"
         className="btn btn--ghost glass"
         {...pressable}
         disabled={blank && !inGallery}
-        title="Start a new drawing"
+        title={blank && !inGallery ? 'This is already a new drawing' : undefined}
         onClick={() =>
           guard('new', () => {
             useInk.getState().startNew()
@@ -85,7 +87,7 @@ export function FileActions({ flyout, onFlyout, guard }: Props) {
           disabled={blank}
           aria-expanded={exportOpen}
           aria-haspopup="true"
-          title={blank ? 'Draw something to export it' : 'Download the drawing as a PNG picture'}
+          title={blank ? 'Draw something to export it' : undefined}
           onClick={() => onFlyout(exportOpen ? null : 'export')}
         >
           <Download size={20} aria-hidden="true" />

@@ -65,6 +65,7 @@ export default function Workspace() {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const workspaceRef = useRef<HTMLDivElement>(null)
   const topbarRef = useRef<HTMLElement>(null)
+  const dockRef = useRef<HTMLDivElement>(null)
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const mirrored = useSettings((s) => s.mirrored)
   const penHand = useSettings((s) => s.penHand)
@@ -259,16 +260,20 @@ export default function Workspace() {
     .filter(Boolean)
     .join(' ')
 
-  // Messages and the tutorial sit just under the top bar, which takes more
-  // rows on narrow screens.
+  // Messages, the tutorial and the side tools are placed under the top bar,
+  // which takes more rows on narrow screens. The box to write in fits between
+  // it and the panels along the bottom.
   useEffect(() => {
     const topbar = topbarRef.current
+    const dock = dockRef.current
     const workspace = workspaceRef.current
-    if (!topbar || !workspace) return
+    if (!topbar || !dock || !workspace) return
     const observer = new ResizeObserver(() => {
       workspace.style.setProperty('--topbar-height', `${topbar.offsetHeight}px`)
+      workspace.style.setProperty('--dock-height', `${dockSpace(dock, workspace)}px`)
     })
     observer.observe(topbar)
+    observer.observe(dock)
     return () => observer.disconnect()
   }, [])
 
@@ -298,7 +303,9 @@ export default function Workspace() {
         </div>
         <div className="topbar__tools">
           {live && !writing && !tutorialActive && <FileActions flyout={flyout} onFlyout={setFlyout} guard={guard} />}
-          <a className="btn btn--ghost glass" href="#/gallery" {...pressable} title="Your saved drawings">
+          {/* On laptop screens these show only their icons, and their names
+              appear as tooltips (Workspace.css). */}
+          <a className="btn btn--ghost glass" href="#/gallery" {...pressable}>
             <Images size={20} aria-hidden="true" />
             <span className="btn__label">Gallery</span>
           </a>
@@ -308,7 +315,6 @@ export default function Workspace() {
               className="btn btn--ghost glass toggle topbar__wide-only"
               {...pressable}
               aria-pressed={cameraPicture}
-              title="Show or hide the camera picture. Your hands are tracked either way."
               onClick={() => setCameraPicture(!cameraPicture)}
             >
               {cameraPicture ? <Video size={20} aria-hidden="true" /> : <VideoOff size={20} aria-hidden="true" />}
@@ -322,7 +328,6 @@ export default function Workspace() {
               {...pressable}
               aria-expanded={guideShown}
               aria-controls={guideShown ? 'gesture-guide' : undefined}
-              title="Show how to use your hands"
               onClick={() => setGuide(guideShown ? 'closed' : 'open')}
             >
               <CircleQuestionMark size={20} aria-hidden="true" />
@@ -336,7 +341,6 @@ export default function Workspace() {
             {...pressable}
             aria-expanded={settingsOpen}
             aria-controls={settingsOpen ? 'settings-panel' : undefined}
-            title="Settings"
             onClick={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))}
           >
             <Settings size={20} aria-hidden="true" />
@@ -350,46 +354,18 @@ export default function Workspace() {
               className="btn btn--ghost glass toggle topbar__fullscreen topbar__wide-only"
               aria-pressed={fullscreen.active}
               aria-keyshortcuts="F"
-              title={fullscreen.active ? 'Leave full screen (F)' : 'Full screen (F)'}
               onClick={fullscreen.toggle}
             >
               {fullscreen.active ? <Minimize size={20} aria-hidden="true" /> : <Maximize size={20} aria-hidden="true" />}
-              <span className="sr-only">Full screen</span>
+              <span className="btn__label btn__label--tip">
+                Full screen <kbd aria-hidden="true">F</kbd>
+              </span>
             </button>
           )}
         </div>
       </header>
 
-      {live && writing && !tutorialActive && <GuessChips />}
-
-      {camera.state.phase !== 'live' && <CameraPanel state={camera.state} onStart={camera.start} />}
-
-      {live && tracking.tracker.phase === 'error' && (
-        <section className="panel panel--error glass" role="alert" aria-labelledby="tracking-error-title">
-          <CircleExclamationPoint className="panel__icon" size={32} aria-hidden="true" />
-          <h2 id="tracking-error-title">Hand tracking stopped</h2>
-          <p>MediaPipe could not run in this browser. Try again, or use an up-to-date desktop browser.</p>
-          <p className="panel__detail">{tracking.tracker.message}</p>
-          <div className="panel__actions">
-            <button type="button" className="btn btn--primary" onClick={tracking.retry}>
-              <RefreshCw size={18} aria-hidden="true" />
-              Try again
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* Under the top bar: messages, and the hand tutorial. Up here its
-          buttons are easy to point at, as the hand stays in the camera's view
-          below them. */}
-      <div className="coach">
-        <ToastHost placement="inline" />
-        {ready && tutorialActive && <Tutorial status={air.status} onFinish={finishTutorial} />}
-        {offerTutorial && (
-          <TutorialOffer onStart={startTutorial} onDismiss={() => useSettings.getState().setTutorialSeen(true)} />
-        )}
-      </div>
-
+      {/* Next after the top bar in the page, as its Settings button opens it. */}
       {settingsOpen && (
         <SettingsPanel
           side={toolbarSide === 'right' ? 'left' : 'right'}
@@ -402,26 +378,78 @@ export default function Workspace() {
         />
       )}
 
-      {/* Stacked along the bottom, so nothing covers anything else. On wide
-          screens the drawing tools leave it for the side of the drawing hand. */}
-      <div className="dock">
-        {guideShown && <GestureGuide mode={mode} onClose={() => setGuide('closed')} onStartTutorial={startTutorial} />}
-        {live && !writing && !tutorialActive && <Toolbar flyout={flyout} onFlyout={setFlyout} side={toolbarSide} />}
-        {live && writing && !tutorialActive && <WritingTools side={toolbarSide} readerRef={reader.readerRef} />}
-        {live && (
-          <MetricsHud
-            metrics={tracking.metrics}
-            engine={tracking.tracker.phase === 'ready' ? tracking.tracker : null}
-          />
+      <main>
+        {live && writing && !tutorialActive && <GuessChips />}
+
+        {camera.state.phase !== 'live' && <CameraPanel state={camera.state} onStart={camera.start} />}
+
+        {live && tracking.tracker.phase === 'error' && (
+          <section className="panel panel--error glass" role="alert" aria-labelledby="tracking-error-title">
+            <CircleExclamationPoint className="panel__icon" size={32} aria-hidden="true" />
+            <h2 id="tracking-error-title">Hand tracking stopped</h2>
+            <p>MediaPipe could not run in this browser. Try again, or use an up-to-date desktop browser.</p>
+            <p className="panel__detail">{tracking.tracker.message}</p>
+            <div className="panel__actions">
+              <button type="button" className="btn btn--primary" onClick={tracking.retry}>
+                <RefreshCw size={18} aria-hidden="true" />
+                Try again
+              </button>
+            </div>
+          </section>
         )}
-        {live && writing && !tutorialActive && <WritingPanel reader={reader.state} onRetry={reader.retry} />}
-      </div>
+
+        {/* Under the top bar: messages, and the hand tutorial. Up here its
+            buttons are easy to point at, as the hand stays in the camera's
+            view below them. */}
+        <div className="coach">
+          <ToastHost placement="inline" />
+          {ready && tutorialActive && <Tutorial status={air.status} onFinish={finishTutorial} />}
+          {offerTutorial && (
+            <TutorialOffer onStart={startTutorial} onDismiss={() => useSettings.getState().setTutorialSeen(true)} />
+          )}
+        </div>
+
+        {/* Stacked along the bottom, so nothing covers anything else. On wide
+            screens the drawing tools leave it for the side of the drawing hand. */}
+        <div ref={dockRef} className={`dock dock--tools-${toolbarSide}`}>
+          {guideShown && (
+            <GestureGuide mode={mode} onClose={() => setGuide('closed')} onStartTutorial={startTutorial} />
+          )}
+          {live && !writing && !tutorialActive && <Toolbar flyout={flyout} onFlyout={setFlyout} side={toolbarSide} />}
+          {live && writing && !tutorialActive && <WritingTools side={toolbarSide} readerRef={reader.readerRef} />}
+          {live && (
+            <MetricsHud
+              metrics={tracking.metrics}
+              engine={tracking.tracker.phase === 'ready' ? tracking.tracker : null}
+            />
+          )}
+          {live && writing && !tutorialActive && <WritingPanel reader={reader.state} onRetry={reader.retry} />}
+        </div>
+      </main>
 
       {/* Dialogs open here: above the page, under the hand overlay. */}
       <div id={DIALOG_ROOT_ID} />
       {dialog}
     </div>
   )
+}
+
+/**
+ * How far up from the bottom edge the panels along the bottom reach in the
+ * middle of the screen, where the box to write in is. Panels off to a side
+ * leave the middle free. The gesture guide is left out: it shows only for a
+ * while, over the box, which should not move for it.
+ */
+function dockSpace(dock: HTMLElement, workspace: HTMLElement): number {
+  const area = workspace.getBoundingClientRect()
+  const middle = area.left + area.width / 2
+  let top = area.bottom
+  for (const child of dock.children) {
+    if (child.classList.contains('guide')) continue
+    const rect = child.getBoundingClientRect()
+    if (rect.height > 0 && rect.left <= middle && rect.right >= middle) top = Math.min(top, rect.top)
+  }
+  return Math.round(area.bottom - top)
 }
 
 /** Keys typed into a form field are not shortcuts. */

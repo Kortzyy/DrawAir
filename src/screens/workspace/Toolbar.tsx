@@ -145,8 +145,11 @@ function SizeDot({ size }: { size: BrushSize }) {
 }
 
 export interface ToolButtonProps {
+  /** The button's name for assistive technology, and its tooltip unless `tip` is given. */
   label: string
-  /** Shown next to the label, e.g. "Ctrl+Z". */
+  /** The tooltip, when the button already shows part of its name, as ABC does. */
+  tip?: string
+  /** Shown next to the tooltip, e.g. "Ctrl+Z". */
   shortcut?: string
   /** For assistive technology, in aria-keyshortcuts form. Defaults to `shortcut`. */
   keys?: string
@@ -162,6 +165,7 @@ export interface ToolButtonProps {
 /** A square button with an icon and a tooltip; also pressed by pointing at it. */
 export function ToolButton({
   label,
+  tip,
   shortcut,
   keys,
   pressed,
@@ -186,7 +190,7 @@ export function ToolButton({
     >
       {children}
       <span className="tool__tip" aria-hidden="true">
-        {label}
+        {tip ?? label}
         {shortcut && <kbd>{shortcut}</kbd>}
       </span>
     </button>

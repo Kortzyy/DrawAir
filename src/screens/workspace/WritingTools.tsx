@@ -66,7 +66,10 @@ export function WritingTools({ side, readerRef }: Props) {
       {CHARSETS.map((c) => (
         <ToolButton
           key={c.id}
-          label={`${c.name} (${c.label})`}
+          // Starts with the text on the button, so a voice command such as
+          // "click ABC" finds it.
+          label={`${c.label}, ${c.name.toLowerCase()}`}
+          tip={c.name}
           pressed={charset === c.id}
           onClick={() => setCharset(c.id)}
         >

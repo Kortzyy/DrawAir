@@ -1,10 +1,20 @@
 .workspace {
+  /* The side tools' buttons, smaller in short windows (below). */
+  --tool-size: 52px;
+  --tools-width: calc(var(--tool-size) + 2 * var(--space-2) + 2px);
+  /* Room the panels along the bottom leave free for the side tools. */
+  --tools-room: calc(var(--tools-width) + var(--space-6));
+  /* Room the side tools leave free along the bottom edge, as much as the
+     top bar takes at the top, so they sit centred. */
+  --tools-bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + var(--target-min) + var(--space-4));
+
   position: fixed;
   inset: 0;
   overflow: hidden;
   background:
     radial-gradient(1100px 620px at 50% -12%, rgba(106, 76, 255, 0.22), transparent 70%),
     var(--color-bg-deep);
+  animation: fade-in var(--duration-base) var(--ease-out);
 }
 
 /* Camera and overlay fill the screen */
@@ -76,9 +86,11 @@
   background: #fff;
 }
 
-/* Top bar */
+/* Top bar. Above the messages under it, so its tooltips and the export list
+   show over them. */
 .topbar {
   position: absolute;
+  z-index: 5;
   inset: 0 0 auto;
   display: flex;
   align-items: center;
@@ -126,6 +138,7 @@
   font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
+  transition: border-color var(--duration-base) var(--ease-out);
 }
 
 .status-pill--busy svg,
@@ -202,13 +215,12 @@
   position: relative;
 }
 
-/* The export list. Opaque, for the same reason as the toolbar's lists, and
-   over messages and the tutorial, as it was just opened. */
+/* The export list. Opaque, for the same reason as the toolbar's lists. It
+   grows out of its button. */
 .menu {
   position: absolute;
   top: calc(100% + var(--space-2));
   right: 0;
-  z-index: 5;
   display: grid;
   gap: 2px;
   min-width: 280px;
@@ -216,7 +228,8 @@
   border-radius: var(--radius-lg);
   background: var(--color-bg);
   box-shadow: var(--shadow-panel);
-  animation: fade-in var(--duration-base) var(--ease-out);
+  transform-origin: top right;
+  animation: pop-in var(--duration-base) var(--ease-out);
 }
 
 .menu__title {
@@ -360,11 +373,12 @@
 /* Drawing tools, floating on the side of the drawing hand. They sit in the
    bottom dock but leave it on wide screens (the dock is not a containing
    block, so fixed means the screen). Their lists open above the guide and
-   the message; only the pointer layer is higher. */
+   the message; only the pointer layer is higher. They are centred between
+   the top bar and the bottom edge, and never cover the top bar. */
 .toolbar {
   position: fixed;
   z-index: 2;
-  top: 50%;
+  top: calc(50% + (var(--topbar-height, 76px) - var(--tools-bottom)) / 2);
   left: max(var(--space-6), calc(env(safe-area-inset-left) + var(--space-4)));
   display: flex;
   flex-direction: column;
@@ -390,8 +404,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: var(--tool-size);
+  height: var(--tool-size);
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
@@ -439,6 +453,7 @@
 
 .tool__tip {
   position: absolute;
+  z-index: 1;
   top: 50%;
   left: calc(100% + var(--space-3));
   display: inline-flex;
@@ -501,6 +516,7 @@ kbd {
 .toolbar--right .flyout {
   right: calc(100% + var(--space-4));
   left: auto;
+  transform-origin: right center;
 }
 
 .flyout {
@@ -517,7 +533,8 @@ kbd {
   background: var(--color-bg);
   box-shadow: var(--shadow-panel);
   transform: translateY(-50%);
-  animation: fade-in var(--duration-base) var(--ease-out);
+  transform-origin: left center;
+  animation: pop-in var(--duration-base) var(--ease-out);
 }
 
 .flyout--colors {
@@ -651,9 +668,6 @@ kbd {
   line-height: 1.35;
 }
 
-/* Along the bottom: the guide, the drawing tools on small screens, the
-   performance numbers and the writing panel, stacked so none covers another.
-   Clicks pass through its empty parts to the page. */
 /* Under the top bar: messages, then the hand tutorial or its offer. Buttons
    up here are easy to point at, because the hand stays in the camera's view
    below the fingertip. Near the bottom edge it would leave the picture. */
@@ -675,6 +689,9 @@ kbd {
   pointer-events: auto;
 }
 
+/* Along the bottom: the guide, the drawing tools on small screens, the
+   performance numbers and the writing panel, stacked so none covers another.
+   Clicks pass through its empty parts to the page. */
 .dock {
   position: absolute;
   right: max(var(--space-4), env(safe-area-inset-right));
@@ -684,11 +701,24 @@ kbd {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3);
+  /* Never taller than the room under the top bar: in a short window the
+     guide scrolls instead of going under it. */
+  max-height: calc(
+    100% - var(--topbar-height, 76px) - max(var(--space-4), env(safe-area-inset-bottom)) - var(--space-2)
+  );
   pointer-events: none;
 }
 
 .dock > * {
+  flex-shrink: 0;
   pointer-events: auto;
+}
+
+.dock > .guide {
+  flex-shrink: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Performance numbers, folded to the tracking rate until opened */
@@ -764,18 +794,8 @@ kbd {
 }
 
 /* Laptop screens: the top bar has more buttons than room for their names, so
-   all but Save show only their icons. Their names stay in their tooltips and
-   for screen readers. */
+   all but Save show only their icons, and their names become tooltips. */
 @media (min-width: 721px) and (max-width: 1500px) {
-  .topbar .btn__label:not(.btn__label--keep) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-
   .topbar .btn:not(:has(.btn__label--keep)) {
     width: var(--target-min);
     padding: 0;
@@ -783,6 +803,197 @@ kbd {
 
   .topbar .file-actions__save {
     padding: 0 var(--space-4);
+  }
+}
+
+/* Narrow laptop windows: no room for the status beside the buttons, so it
+   moves to a second row, as on narrow screens. Draw mode has more buttons. */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .workspace--draw .topbar {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .workspace--draw .topbar__status {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 800px) {
+  .workspace--write .topbar {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .workspace--write .topbar__status {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+
+/* A top-bar button that shows only its icon shows its name under it on hover,
+   on keyboard focus, and while a hand points at it, before the press. Screen
+   readers read the name either way. Wider screens have room for the names
+   beside the icons, except Full screen's (below). */
+@media (min-width: 721px) {
+  .topbar .btn {
+    position: relative;
+  }
+
+  .topbar .btn__label:not(.btn__label--keep) {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + var(--space-2));
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: rgba(10, 14, 39, 0.92);
+    box-shadow: var(--shadow-panel);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    opacity: 0;
+    pointer-events: none;
+    translate: -50% 0;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  /* Near the screen's edges, a tooltip lines up with its button's outer side. */
+  .topbar > .btn:first-child .btn__label {
+    left: 0;
+    translate: none;
+  }
+
+  .topbar__tools > :last-child .btn__label {
+    right: 0;
+    left: auto;
+    translate: none;
+  }
+
+  /* A disabled button says why in its own title instead. */
+  .topbar .btn:not(:disabled):is(:hover, :focus-visible, .is-pointed) > .btn__label {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) and (min-width: 721px) and (max-width: 1500px) {
+  .topbar .btn__label:not(.btn__label--keep) {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+
+@media (forced-colors: active) and (min-width: 1501px) {
+  .topbar .btn__label--tip {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+
+@media (forced-colors: active) and (min-width: 721px) {
+  .topbar .btn__label kbd {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+}
+
+@media (min-width: 1501px) {
+  .topbar .btn__label:not(.btn__label--keep, .btn__label--tip) {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-size: inherit;
+    line-height: inherit;
+    opacity: 1;
+    translate: none;
+  }
+}
+
+/* Panels along the bottom leave room for the side tools, so the tools never
+   cover them, and the performance numbers go to the other corner. */
+@media (min-width: 721px) {
+  .guide,
+  .writing {
+    max-width: calc(100% - 2 * var(--tools-room));
+  }
+
+  .dock--tools-left .hud {
+    align-self: flex-end;
+  }
+}
+
+/* Short windows, as on small laptops: smaller tools, so they fit between the
+   top bar and the bottom edge. */
+@media (min-width: 721px) and (max-height: 720px) {
+  .workspace {
+    --tool-size: var(--target-min);
+    --tools-width: calc(var(--tool-size) + 2 * var(--space-1) + 2px);
+  }
+
+  .toolbar {
+    gap: 2px;
+    padding: var(--space-1);
+  }
+
+  .toolbar__divider {
+    margin: 2px var(--space-2);
+  }
+}
+
+/* Short windows: a more compact guide. */
+@media (min-width: 721px) and (max-height: 560px) {
+  .guide {
+    padding: var(--space-3) var(--space-4) var(--space-3);
+  }
+
+  .guide__head {
+    margin-bottom: var(--space-2);
+  }
+
+  .guide .glyph {
+    width: 44px;
+    height: 44px;
+    padding: 4px;
+  }
+
+  .guide__foot {
+    margin-top: var(--space-2);
+  }
+}
+
+/* Very short windows, as on a phone turned sideways, or short ones where the
+   top bar takes two rows: the tools in two columns. Their lists open beside
+   the whole bar. */
+@media (min-width: 721px) and (max-height: 560px),
+  (min-width: 721px) and (max-width: 1000px) and (max-height: 620px) {
+  .workspace {
+    --tools-width: calc(2 * var(--tool-size) + 2px + 2 * var(--space-1) + 2px);
+  }
+
+  .toolbar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(4, auto);
+  }
+
+  .toolbar__divider {
+    display: none;
+  }
+
+  .toolbar__slot {
+    position: static;
   }
 }
 
@@ -876,9 +1087,8 @@ kbd {
     position: static;
   }
 
-  .tool {
-    width: var(--target-min);
-    height: var(--target-min);
+  .workspace {
+    --tool-size: var(--target-min);
   }
 
   .tool__tip {
@@ -892,6 +1102,20 @@ kbd {
     bottom: calc(100% + var(--space-2));
     left: 50%;
     transform: translateX(-50%);
+    transform-origin: bottom center;
+  }
+
+  /* The export list: across the screen under the top bar, wherever Export
+     ended up in it. */
+  .menu {
+    position: fixed;
+    top: calc(var(--topbar-height, 128px) + var(--space-2));
+    right: auto;
+    left: 50%;
+    width: min(340px, calc(100vw - 2 * var(--space-4)));
+    min-width: 0;
+    translate: -50% 0;
+    transform-origin: top center;
   }
 
   .guide {
@@ -930,5 +1154,103 @@ kbd {
     height: 44px;
     padding: 4px;
   }
+}
 
+/* Phones: the tools fit in one row across the bottom, a little narrower if
+   need be. */
+@media (max-width: 480px) {
+  .toolbar,
+  .toolbar--right {
+    align-self: stretch;
+    flex-wrap: wrap;
+  }
+
+  .toolbar__divider {
+    display: none;
+  }
+
+  .toolbar > .tool,
+  .toolbar__slot {
+    flex: 1 1 0;
+    min-width: 32px;
+    max-width: var(--target-min);
+  }
+
+  .toolbar__slot > .tool {
+    width: 100%;
+  }
+}
+
+/* Windows high contrast: the system's colors replace these, so selected and
+   pointed controls are marked with its highlight color, and color swatches
+   keep their own colors. */
+@media (forced-colors: active) {
+  /* The top-bar selectors match the more specific ones of the normal style. */
+  .toggle[aria-pressed='true'],
+  .toggle[aria-expanded='true'],
+  .topbar .toggle.glass[aria-pressed='true'],
+  .topbar .toggle.glass[aria-expanded='true'],
+  .tool[aria-pressed='true'],
+  .size-option[aria-pressed='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* In the system's disabled color, at full strength like the buttons. */
+  .tool:disabled {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
+
+  .is-pointed {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .swatch,
+  .swatch-dot,
+  .size-dot,
+  .bg-swatch {
+    forced-color-adjust: none;
+  }
+
+  .size-dot {
+    background: ButtonText;
+  }
+
+  .size-option[aria-pressed='true'] .size-dot {
+    background: HighlightText;
+  }
+
+  /* Tooltips, also inside a highlighted button */
+  .tool__tip {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .tool__tip kbd {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  .swatch:hover {
+    border-color: ButtonText;
+  }
+
+  .swatch[aria-pressed='true'] {
+    border-color: Highlight;
+  }
+
+  .swatch:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .bg-swatch {
+    border-color: CanvasText;
+  }
 }

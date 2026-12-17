@@ -182,3 +182,19 @@
     flex: 1;
   }
 }
+
+/* Windows high contrast: the step dots keep colors of the system's own. */
+@media (forced-colors: active) {
+  .tutorial__dots li {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+
+  .tutorial__dots li.is-done {
+    background: CanvasText;
+  }
+
+  .tutorial__dots li.is-current {
+    background: Highlight;
+  }
+}
