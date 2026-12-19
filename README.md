@@ -7,7 +7,9 @@ runs on your own device with Google's open-source [MediaPipe](https://ai.google.
 DrawAir's own letter reader, so your video never leaves it.
 
 > **Status: preview.** Drawing and writing in the air, a gallery of saved drawings, PNG export and offline use work
-> today, and the layout and accessibility have had a polish. Testing comes next.
+> today, the layout and accessibility have had a polish, and the app has been tested: 382 unit tests, a checklist for
+> testing by hand, and measured speed and memory ([docs/testing.md](docs/testing.md),
+> [docs/performance.md](docs/performance.md)). Preparing the GitHub page comes next.
 
 ## How to use it
 
@@ -115,6 +117,8 @@ without it. In a darker video it found none either way, and in normal light it m
 - A live performance counter whose numbers are all measured in your browser: tracking and camera frame rates,
   detection time per frame, latency from camera capture to the overlay being drawn (where the browser reports capture
   times) and whether MediaPipe runs on the GPU or the CPU. It shows the tracking rate and opens for the rest.
+  **Measure for 30 s** sums up half a minute of drawing (the average and slowest frame rate, typical and 95th-percentile
+  times) and copies the result as a row for [docs/performance.md](docs/performance.md).
 - Mirror view (on by default) and a camera picker when you have more than one camera. Both are remembered.
 - A gesture guide that shows itself when no hand has been in view for a moment, and from the Help button at any time.
 
@@ -159,7 +163,7 @@ without it. In a darker video it found none either way, and in normal light it m
 | Offline | A Workbox service worker, made by vite-plugin-pwa |
 | Low-light boost | OpenCV.js 5 (CLAHE) in a Web Worker, loaded only when switched on |
 | Icons and fonts | Lucide, Space Grotesk and DM Sans (self-hosted) |
-| Tests | Vitest |
+| Tests | Vitest, with V8 coverage |
 | Hosting | Vercel (free Hobby plan), static files only |
 
 ## Run it yourself
@@ -170,6 +174,7 @@ You need Node.js 22.
 npm install
 npm run dev        # http://localhost:5173
 npm test           # unit tests
+npm run coverage   # unit tests, and which lines they run (coverage/index.html)
 npm run build      # production build in dist/
 npm run preview    # serve dist/ with the same security headers as Vercel
 ```
@@ -206,7 +211,7 @@ src/
   screens/      Home, Workspace and Gallery
   design/       design tokens and global styles
   config/       every tunable number in one place
-docs/           how gestures work, in plain words
+docs/           how gestures work, how DrawAir is tested, and its measured speed and memory
 ml/             how the letter reader was trained, with the script and its measured accuracy
 scripts/        copies the MediaPipe and OpenCV runtimes into public/ before each build
 public/models/  the hand tracking and letter models (see its README for sources and checksums)

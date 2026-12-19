@@ -119,5 +119,18 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
+    // npm run coverage: which lines the unit tests run (docs/testing.md).
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      // The tests themselves, and the data and stand-ins only they use.
+      exclude: [
+        'src/**/*.test.ts',
+        'src/gestures/sampleHands.ts',
+        'src/gestures/syntheticHand.ts',
+        'src/drawing/recordingContext.ts',
+      ],
+      reporter: ['text-summary', 'html'],
+    },
   },
 })

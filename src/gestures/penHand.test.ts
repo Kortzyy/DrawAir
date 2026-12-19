@@ -49,7 +49,36 @@ describe('choosePenHand', () => {
   })
 
   it('picks the less certain label when both hands carry the other label', () => {
-    const hands = [hand(0.2, 'Left', 0.9), hand(0.7, 'Left', 0.6)]
-    expect(choosePenHand(hands, 'Right', null, false, JUMP).index).toBe(1)
+    expect(choosePenHand([hand(0.2, 'Left', 0.9), hand(0.7, 'Left', 0.6)], 'Right', null, false, JUMP).index).toBe(1)
+    expect(choosePenHand([hand(0.2, 'Left', 0.6), hand(0.7, 'Left', 0.9)], 'Right', null, false, JUMP).index).toBe(0)
+  })
+
+  it('picks the more certain one when both hands carry the preferred label', () => {
+    expect(choosePenHand([hand(0.2, 'Right', 0.7), hand(0.7, 'Right', 0.95)], 'Right', null, false, JUMP).index).toBe(1)
+    expect(choosePenHand([hand(0.2, 'Right', 0.95), hand(0.7, 'Right', 0.7)], 'Right', null, false, JUMP).index).toBe(0)
+  })
+
+  it('does not keep the pen with a busy hand that jumped too far to be the same hand', () => {
+    // The pen was at x 0.2; the only hand near the old spot is gone, and the
+    // remaining ones are farther than the jump limit.
+    const hands = [hand(0.5, 'Left'), hand(0.9, 'Right')]
+    expect(choosePenHand(hands, 'Right', { x: 0.2, y: 0.5 }, true, JUMP)).toEqual({ index: 1, changed: true })
+  })
+
+  it('treats a wrist exactly at the jump limit as the same hand', () => {
+    // 0.5 - 0.25 is exactly 0.25 in floating point, so this is the limit itself.
+    const hands = [hand(0.5, 'Left'), hand(0.9, 'Right')]
+    expect(choosePenHand(hands, 'Right', { x: 0.25, y: 0.5 }, true, 0.25)).toEqual({ index: 0, changed: false })
+    expect(choosePenHand(hands, 'Right', { x: 0.25, y: 0.5 }, true, 0.249)).toEqual({ index: 1, changed: true })
+  })
+
+  it('keeps the pen with the nearer of two hands that are both close', () => {
+    const hands = [hand(0.45, 'Left'), hand(0.55, 'Left')]
+    expect(choosePenHand(hands, 'Right', { x: 0.53, y: 0.5 }, true, JUMP)).toEqual({ index: 1, changed: false })
+  })
+
+  it('falls back to the label for a busy hand when nothing held the pen before', () => {
+    const hands = [hand(0.2, 'Left'), hand(0.7, 'Right')]
+    expect(choosePenHand(hands, 'Right', null, true, JUMP)).toEqual({ index: 1, changed: true })
   })
 })

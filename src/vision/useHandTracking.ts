@@ -7,10 +7,13 @@ import type { PenOverlay } from '../interaction/airController.ts'
 import type { BoostState } from '../lowlight/boostState.ts'
 import { type LowLightBooster, startLowLightBooster } from '../lowlight/lowLightBooster.ts'
 import type { Size } from '../mapping/viewMapping.ts'
+import { MeasurementRecorder } from '../metrics/measurement.ts'
+import { buildReport, type MeasurementReport } from '../metrics/measurementReport.ts'
 import { EMPTY_METRICS, type MetricsSnapshot, TrackingMeter } from '../metrics/trackingMeter.ts'
 import { OverlayRenderer } from '../overlay/OverlayRenderer.ts'
 import { useSettings } from '../state/settingsStore.ts'
 import { Settled } from '../state/settle.ts'
+import { webglRendererName } from './gpuInfo.ts'
 import { type Delegate, type HandTracker, loadHandTracker } from './handTracker.ts'
 import { type TrackedHand, toTrackedHands } from './hands.ts'
 import { startTrackingLoop } from './trackingLoop.ts'
@@ -33,6 +36,14 @@ export type TrackerState =
   | { phase: 'ready'; delegate: Delegate; cpuReason: string | null }
   | { phase: 'error'; message: string }
 
+/** "Measure" in the performance panel (docs/performance.md). */
+export type MeasurementState =
+  | { phase: 'idle' }
+  | { phase: 'running'; progress: number; secondsLeft: number }
+  | { phase: 'done'; report: MeasurementReport }
+  /** Tracking stopped before the time was up, so there is no result. */
+  | { phase: 'stopped' }
+
 export interface HandTracking {
   tracker: TrackerState
   /** Hands in view, held steady for a moment so the status does not flicker. */
@@ -41,6 +52,11 @@ export interface HandTracking {
   /** The optional low-light boost. */
   boost: BoostState
   retry: () => void
+  measurement: MeasurementState
+  /** Starts a measurement of tracking, or starts it again. */
+  startMeasurement: () => void
+  /** Stops a measurement without a result, or puts a result away. */
+  clearMeasurement: () => void
 }
 
 interface Options {
@@ -91,6 +107,9 @@ export function useHandTracking({
       : { phase: 'loading' }
   // The running booster, read by the per-frame loop.
   const boosterRef = useRef<LowLightBooster | null>(null)
+  // The measurement under way, fed by the per-frame loop.
+  const recorderRef = useRef<MeasurementRecorder | null>(null)
+  const [measurement, setMeasurement] = useState<MeasurementState>({ phase: 'idle' })
 
   // Each load (first try, retry, CPU fallback) has its own key, so an outdated
   // result can never replace the current one.
@@ -199,6 +218,7 @@ export function useHandTracking({
         renderer.render(hands, source, mirrored, pen)
         const drawnAt = performance.now()
         meter.record(timing, drawnAt)
+        recorderRef.current?.record(timing, drawnAt, hands.length)
         const count = settledCount.update(hands.length, drawnAt)
         if (count !== shownCount) {
           shownCount = count
@@ -222,7 +242,26 @@ export function useHandTracking({
         }
       },
     }, () => boosterRef.current)
-    const timer = window.setInterval(() => setMetrics(meter.snapshot(performance.now())), metricsConfig.hudRefreshMs)
+    const timer = window.setInterval(() => {
+      const now = performance.now()
+      setMetrics(meter.snapshot(now))
+      const recorder = recorderRef.current
+      if (!recorder) return
+      if (!recorder.finished(now)) {
+        const secondsLeft = Math.ceil((recorder.startedAt + recorder.durationMs - now) / 1000)
+        setMeasurement({ phase: 'running', progress: recorder.progress(now), secondsLeft })
+        return
+      }
+      recorderRef.current = null
+      const report = buildReport(recorder.result(), {
+        at: new Date(),
+        userAgent: navigator.userAgent,
+        renderer: webglRendererName(),
+        engine: instance.delegate,
+        camera: { width: video.videoWidth, height: video.videoHeight },
+      })
+      setMeasurement({ phase: 'done', report })
+    }, metricsConfig.hudRefreshMs)
 
     return () => {
       stop()
@@ -230,12 +269,27 @@ export function useHandTracking({
       renderer.dispose()
       setHandCount(0)
       setMetrics(EMPTY_METRICS)
+      // A measurement needs tracking to run all the way through.
+      if (recorderRef.current) {
+        recorderRef.current = null
+        setMeasurement({ phase: 'stopped' })
+      }
     }
   }, [active, instance, preference, loadKey, videoRef, canvasRef, boostCanvasRef])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
-  return { tracker, handCount, metrics, boost, retry }
+  const startMeasurement = useCallback(() => {
+    const recorder = new MeasurementRecorder(performance.now())
+    recorderRef.current = recorder
+    setMeasurement({ phase: 'running', progress: 0, secondsLeft: Math.ceil(recorder.durationMs / 1000) })
+  }, [])
+  const clearMeasurement = useCallback(() => {
+    recorderRef.current = null
+    setMeasurement({ phase: 'idle' })
+  }, [])
+
+  return { tracker, handCount, metrics, boost, retry, measurement, startMeasurement, clearMeasurement }
 }
 
 function describe(error: unknown): string {

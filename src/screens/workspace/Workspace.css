@@ -793,6 +793,106 @@ kbd {
   font-weight: 600;
 }
 
+/* "Measure for 30 s": its button, the progress while it runs, and the result.
+   On a line of its own, as wide as the numbers above: its text wraps rather
+   than widening the panel over the drawing. */
+.hud__measure {
+  display: grid;
+  flex: 1 1 100%;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
+  contain: inline-size;
+}
+
+.hud__actions,
+.hud__running {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hud__measure .btn {
+  min-height: var(--target-min);
+}
+
+.hud__close {
+  width: var(--target-min);
+  padding: 0;
+}
+
+.hud__progress {
+  flex: 0 1 10rem;
+  height: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-surface-hover);
+  accent-color: var(--color-draw);
+  appearance: none;
+}
+
+.hud__progress::-webkit-progress-bar {
+  background: var(--color-surface-hover);
+}
+
+.hud__progress::-webkit-progress-value {
+  background: var(--color-draw);
+}
+
+.hud__progress::-moz-progress-bar {
+  background: var(--color-draw);
+}
+
+.hud__note {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.hud__result {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.hud__result-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.hud__result dl {
+  display: grid;
+  gap: 2px var(--space-3);
+  grid-template-columns: max-content 1fr;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.hud__result-line {
+  display: contents;
+}
+
+.hud__result-line dt {
+  color: var(--color-text-muted);
+}
+
+.hud__result-line dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__row {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: rgba(7, 10, 28, 0.6);
+  color: inherit;
+  font: var(--text-xs) / 1.4 ui-monospace, monospace;
+  resize: none;
+}
+
 /* Laptop screens: the top bar has more buttons than room for their names, so
    all but Save show only their icons, and their names become tooltips. */
 @media (min-width: 721px) and (max-width: 1500px) {

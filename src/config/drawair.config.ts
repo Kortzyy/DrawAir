@@ -32,6 +32,8 @@ export const metricsConfig = {
   // Latency readings outside this range come from a clock the browser did not
   // sync with ours, so they are ignored instead of shown.
   maxPlausibleLatencyMs: 2000,
+  // How long "Measure" in the performance panel records (docs/performance.md).
+  measureMs: 30_000,
 } as const
 
 export const overlayConfig = {

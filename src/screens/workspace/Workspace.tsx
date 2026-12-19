@@ -421,6 +421,9 @@ export default function Workspace() {
             <MetricsHud
               metrics={tracking.metrics}
               engine={tracking.tracker.phase === 'ready' ? tracking.tracker : null}
+              measurement={tracking.measurement}
+              onMeasure={tracking.startMeasurement}
+              onClearMeasurement={tracking.clearMeasurement}
             />
           )}
           {live && writing && !tutorialActive && <WritingPanel reader={reader.state} onRetry={reader.retry} />}

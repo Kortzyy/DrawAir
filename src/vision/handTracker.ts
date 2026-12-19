@@ -76,6 +76,7 @@ async function createHandTracker(preference: Delegate | 'auto'): Promise<HandTra
   }
 
   let lastTimestamp = -1
+  let closed = false
   return {
     delegate,
     cpuReason,
@@ -93,6 +94,9 @@ async function createHandTracker(preference: Delegate | 'auto'): Promise<HandTra
       })
     },
     close() {
+      // A second call must not drop a newer tracker that has taken this one's place.
+      if (closed) return
+      closed = true
       landmarker.close()
       // The next loadHandTracker() call with this preference builds a new one.
       shared.delete(preference)

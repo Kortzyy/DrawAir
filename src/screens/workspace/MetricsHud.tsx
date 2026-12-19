@@ -4,17 +4,22 @@ import { formatFps, formatMs } from '../../metrics/format.ts'
 import type { MetricsSnapshot } from '../../metrics/trackingMeter.ts'
 import { useSettings } from '../../state/settingsStore.ts'
 import type { Delegate } from '../../vision/handTracker.ts'
+import type { MeasurementState } from '../../vision/useHandTracking.ts'
+import { MeasurePanel } from './MeasurePanel.tsx'
 
 interface Props {
   metrics: MetricsSnapshot
   engine: { delegate: Delegate; cpuReason: string | null } | null
+  measurement: MeasurementState
+  onMeasure: () => void
+  onClearMeasurement: () => void
 }
 
 /**
  * Live performance numbers, all measured in this browser and refreshed twice
  * a second. Folded to the tracking rate until opened.
  */
-export function MetricsHud({ metrics, engine }: Props) {
+export function MetricsHud({ metrics, engine, measurement, onMeasure, onClearMeasurement }: Props) {
   const open = useSettings((s) => s.statsOpen)
   const setOpen = useSettings((s) => s.setStatsOpen)
   const listId = useId()
@@ -77,6 +82,14 @@ export function MetricsHud({ metrics, engine }: Props) {
             <dd>{engine?.delegate ?? '–'}</dd>
           </div>
         </dl>
+      )}
+      {open && (
+        <MeasurePanel
+          measurement={measurement}
+          canMeasure={running && engine !== null}
+          onStart={onMeasure}
+          onClear={onClearMeasurement}
+        />
       )}
     </section>
   )
